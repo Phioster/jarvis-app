@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.yield
 import org.phioster.jarvis.brain.Brain
+import org.phioster.jarvis.brain.BrainStueck
 import org.phioster.jarvis.brain.ChatMessage
 import org.phioster.jarvis.stt.Recognition
 import org.phioster.jarvis.stt.SpeechInput
@@ -138,4 +139,25 @@ class FakeTools(
     }
 
     override fun specs(): List<ToolSpec> = liste
+}
+
+/** Liefert vorbereitete Stuecke ueber [antworte] -- Text und Werkzeugaufrufe. */
+class StueckBrain(private val stuecke: List<BrainStueck> = emptyList()) : Brain {
+    var aufrufe = 0
+        private set
+    var letzterVerlauf: List<ChatMessage> = emptyList()
+        private set
+    var letzteWerkzeuge: List<ToolSpec> = emptyList()
+        private set
+
+    override fun reply(history: List<ChatMessage>): Flow<String> = flow {
+        error("Die Sitzung soll antworte() benutzen")
+    }
+
+    override fun antworte(history: List<ChatMessage>, werkzeuge: List<ToolSpec>): Flow<BrainStueck> = flow {
+        aufrufe++
+        letzterVerlauf = history
+        letzteWerkzeuge = werkzeuge
+        stuecke.forEach { emit(it) }
+    }
 }

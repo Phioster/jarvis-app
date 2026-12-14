@@ -26,3 +26,5 @@ tools/PhrasingTest.kt
 tools/WeatherTest.kt
 tools/WerkstattToolsTest.kt
 werkstatt/ToleranzMitteTest.kt
+session/VerlaufTest.kt
+session/WerkzeugSitzungTest.kt

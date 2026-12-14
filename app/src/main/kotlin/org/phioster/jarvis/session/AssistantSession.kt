@@ -10,11 +10,14 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlin.coroutines.cancellation.CancellationException
 import org.phioster.jarvis.brain.Brain
+import org.phioster.jarvis.brain.BrainStueck
 import org.phioster.jarvis.brain.ChatMessage
 import org.phioster.jarvis.brain.Role
 import org.phioster.jarvis.brain.SentenceSplitter
 import org.phioster.jarvis.stt.Recognition
 import org.phioster.jarvis.stt.SpeechInput
+import org.phioster.jarvis.tools.ToolCall
+import org.phioster.jarvis.tools.Tools
 import org.phioster.jarvis.tts.Voice
 
 /**
@@ -55,6 +58,11 @@ class AssistantSession(
     private val anbieter: () -> String = { "" },
     /** Zeitquelle in Millisekunden; im Test ein Zaehler. */
     private val uhr: () -> Long = System::currentTimeMillis,
+    private val tools: Tools = Tools.Keine,
+    /** Wird ueber Sitzungen hinweg geteilt, damit Anschlussfragen Zusammenhang haben. */
+    private val verlauf: Verlauf = Verlauf(uhr, runden = historyTurns),
+    /** Ob die Fragen dieser Sitzung getippt sind -- dann zaehlt bei Toleranzklassen die Schreibweise. */
+    private val getippt: Boolean = false,
 ) {
     private val _state = MutableStateFlow<SessionState>(SessionState.Idle)
     val state: StateFlow<SessionState> = _state.asStateFlow()
@@ -64,8 +72,12 @@ class AssistantSession(
     /** Die Zeiten der letzten Antwort dieses Gespraechs, oder null, solange es keine gab. */
     val messung: StateFlow<Messung?> = _messung.asStateFlow()
 
-    private val _history = mutableListOf<ChatMessage>()
-    val history: List<ChatMessage> get() = _history.toList()
+    private val _ergebnis = MutableStateFlow<String?>(null)
+
+    /** Der Satz des letzten Werkzeugs zur aktuellen Frage -- zum Stehenlassen und Ablesen. */
+    val ergebnis: StateFlow<String?> = _ergebnis.asStateFlow()
+
+    val history: List<ChatMessage> get() = verlauf.nachrichten()
 
     suspend fun converse() {
         var ersterDurchgang = true
@@ -89,7 +101,8 @@ class AssistantSession(
                 }
                 ersterDurchgang = false
 
-                _history += ChatMessage(Role.USER, gehoert)
+                verlauf.frage(gehoert)
+                _ergebnis.value = null
                 _state.value = SessionState.Thinking
 
                 val gesprochen = try {
@@ -102,10 +115,17 @@ class AssistantSession(
                     // Die Zeit zaehlt ab hier, ueber beide Versuche: ein leerer
                     // erster Versuch ist Wartezeit, die der Nutzer erlebt hat.
                     val start = uhr()
-                    val ersterVersuch = respond(start)
-                    val antwort = if (ersterVersuch.isBlank()) respond(start) else ersterVersuch
-                    if (antwort.isBlank()) throw IllegalStateException(LEERE_ANTWORT)
-                    antwort
+                    // Zuerst die Muster: ohne Netz, ohne Modell. Nur wenn keines
+                    // greift, geht die Frage an den Anbieter.
+                    val musterSatz = tools.handle(gehoert, getippt)
+                    if (musterSatz != null) {
+                        respond(start, fertigerSatz = musterSatz)
+                    } else {
+                        val ersterVersuch = respond(start)
+                        val antwort = if (ersterVersuch.isBlank()) respond(start) else ersterVersuch
+                        if (antwort.isBlank()) throw IllegalStateException(LEERE_ANTWORT)
+                        antwort
+                    }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -114,13 +134,13 @@ class AssistantSession(
                     // die aussieht, als habe sie nichts getan.
                     val satz = e.message?.takeIf { it.isNotBlank() } ?: STOERUNG
                     gescheitert = true
+                    verlauf.frageVerwerfen()
                     _state.value = SessionState.Failed(satz)
                     voice.speak(satz)
                     voice.awaitDone()
                     break
                 }
-                _history += ChatMessage(Role.ASSISTANT, gesprochen)
-                trimHistory()
+                verlauf.antwort(gesprochen)
             }
         } finally {
             // Ein Fehlschlag bleibt stehen, sonst waere er im selben Moment wieder
@@ -175,13 +195,12 @@ class AssistantSession(
         final
     }
 
-    private suspend fun respond(start: Long): String = coroutineScope {
-        // Die Anzeige folgt ab jetzt der tatsaechlichen Wiedergabe
-        // (voice.speaking), nicht mehr dem Fortschritt dieser Schleife --
-        // sonst wechselt SessionState.Speaking auf den naechsten Satz,
-        // waehrend der vorige noch klingt (der Off-by-one aus der Analyse).
-        // Die Coroutine laeuft neben der Sammel-/Sprich-Schleife unten und
-        // wird erst nach voice.awaitDone() beendet.
+    /**
+     * Spricht eine Antwort und liefert ihren Text. Mit [fertigerSatz] ist es der
+     * Satz eines Werkzeugs, das schon ueber ein Muster gelaufen ist; sonst wird
+     * das Modell gefragt, das mit Text antworten oder ein Werkzeug waehlen kann.
+     */
+    private suspend fun respond(start: Long, fertigerSatz: String? = null): String = coroutineScope {
         var laufende: Messung? = null
         val spiegel = launch {
             voice.speaking.filterNotNull().collect { satz ->
@@ -194,19 +213,52 @@ class AssistantSession(
             }
         }
 
-        val splitter = SentenceSplitter()
         val ganz = StringBuilder()
-        val anfrage = listOf(ChatMessage(Role.SYSTEM, systemPrompt)) + _history
-
-        brain.reply(anfrage).buffer().collect { stueck ->
-            if (laufende == null && stueck.isNotBlank()) {
-                laufende = Messung(anbieter(), uhr() - start, null)
+        fun ersterInhalt(wer: String) {
+            if (laufende == null) {
+                laufende = Messung(wer, uhr() - start, null)
                 _messung.value = laufende
             }
-            ganz.append(stueck)
-            splitter.push(stueck).forEach { satz -> voice.speak(satz) }
         }
-        splitter.flush()?.let { satz -> voice.speak(satz) }
+        // Der Satz eines Werkzeugs wird unveraendert gesprochen und bleibt stehen.
+        suspend fun werkzeugSatz(satz: String) {
+            _ergebnis.value = satz
+            if (ganz.isNotBlank() && !ganz.last().isWhitespace()) ganz.append(' ')
+            ganz.append(satz)
+            // Nur an Satzenden teilen: die Laengenregel des Teilers schnitte
+            // sonst an einem Dezimalkomma („25," | „021").
+            val teiler = SentenceSplitter(maxChars = Int.MAX_VALUE, ersteMaxChars = Int.MAX_VALUE)
+            teiler.push(satz).forEach { voice.speak(it) }
+            teiler.flush()?.let { voice.speak(it) }
+        }
+
+        if (fertigerSatz != null) {
+            ersterInhalt(WERKZEUG)
+            werkzeugSatz(fertigerSatz)
+        } else {
+            val splitter = SentenceSplitter()
+            val anfrage = listOf(ChatMessage(Role.SYSTEM, systemPrompt)) + verlauf.nachrichten()
+            var aufruf: ToolCall? = null
+
+            brain.antworte(anfrage, tools.specs()).buffer().collect { stueck ->
+                // Nach der Wahl eines Werkzeugs zaehlt kein weiterer Text und kein
+                // zweiter Aufruf mehr: der Satz des Werkzeugs ist die Antwort.
+                if (aufruf != null) return@collect
+                when (stueck) {
+                    is BrainStueck.Text -> {
+                        if (stueck.text.isNotBlank()) ersterInhalt(anbieter())
+                        ganz.append(stueck.text)
+                        splitter.push(stueck.text).forEach { satz -> voice.speak(satz) }
+                    }
+                    is BrainStueck.Aufruf -> {
+                        ersterInhalt(anbieter())
+                        aufruf = stueck.call
+                    }
+                }
+            }
+            splitter.flush()?.let { satz -> voice.speak(satz) }
+            aufruf?.let { call -> werkzeugSatz(tools.run(call)) }
+        }
         // voice.speak() reiht jetzt nur noch ein und kehrt sofort zurueck
         // (maximaler Synthese-Vorlauf); erst hier, nachdem der letzte Satz
         // eingereiht ist, auf das tatsaechliche Ende der Wiedergabe warten --
@@ -218,14 +270,12 @@ class AssistantSession(
         ganz.toString().trim()
     }
 
-    private fun trimHistory() {
-        val maxMessages = historyTurns * 2
-        while (_history.size > maxMessages) _history.removeAt(0)
-    }
-
     private companion object {
         const val REPROMPT = "Wie bitte?"
         const val STOERUNG = "Etwas ist schiefgelaufen."
         const val LEERE_ANTWORT = "Der Dienst hat nichts geantwortet."
+
+        /** Steht in der Zeitzeile, wenn ein Muster gegriffen hat und kein Anbieter gefragt wurde. */
+        const val WERKZEUG = "Werkzeug"
     }
 }

@@ -9,6 +9,7 @@
 # auch, statt gruen zu melden.
 session/SessionState.kt
 session/MicArbiter.kt
+session/Verlauf.kt
 session/AssistantSession.kt
 brain/Brain.kt
 brain/SentenceSplitter.kt
