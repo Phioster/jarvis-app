@@ -14,6 +14,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -75,6 +79,9 @@ fun MainScreen(
     Column(
         modifier = Modifier.fillMaxSize().background(Base)
             .windowInsetsPadding(WindowInsets.systemBars)
+            // Die Tastatur schiebt den Inhalt hoch: sonst verdeckt sie die
+            // Knoepfe, und zum Senden muesste man sie erst schliessen.
+            .imePadding()
             .padding(24.dp),
     ) {
         Kopfzeile(onSettings)
@@ -100,6 +107,11 @@ fun MainScreen(
             onValueChange = { eingabe = it },
             placeholder = { Text("tippen statt sprechen", color = DimInk, fontFamily = Mono) },
             singleLine = true,
+            // Senden geht auch direkt von der Tastatur.
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(
+                onSend = { if (bereit && eingabe.isNotBlank()) { onAsk(eingabe); eingabe = "" } },
+            ),
             textStyle = androidx.compose.ui.text.TextStyle(fontFamily = Mono, color = Accent),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedTextColor = Accent,
