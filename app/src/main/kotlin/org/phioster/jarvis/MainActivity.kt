@@ -70,7 +70,7 @@ Antworte kurz, in ganzen Sätzen und so, wie man spricht.
 Kein Markdown, keine Aufzählungen, keine Überschriften, keine Emojis.
 Keine Einleitungsfloskeln wie "Gerne" oder "Natürlich".
 Passe die Länge der Frage an: eine einfache Frage bekommt einen Satz.
-Wenn du Werkzeuge zur Websuche hast, benutze sie bei Fragen nach aktuellen Daten wie Preisen, Wetter oder Nachrichten, und nenne den Wert mit seinem Zeitpunkt.
+Für Rechnen, Maße, Toleranzen, Toleranzmitte, Passungen, Gewinde, Drehzahl, Rauheit, Timer, Wecker und Wetter gibt es Werkzeuge. Nenne solche Werte nie selbst. Fehlt ein passendes Werkzeug, sag, dass du es nicht sicher weißt.
 Dein Text wird vorgelesen: schreibe Datumsangaben in Worten (zweiundzwanzigster August statt 22. August) und Zahlen ohne Trennzeichen (66800 statt 66 800).
 """.trim()
 
@@ -85,6 +85,28 @@ class MainActivity : ComponentActivity() {
     // Volatile: Knopfdruck und Neuzuweisung passieren beide auf dem
     // Main-Thread, aber ohne Volatile waere das nicht garantiert sichtbar.
     @Volatile private var laufendeAufnahme: AndroidSpeechInput? = null
+
+    // Der Verlauf gehoert zu EINEM Anbieter: nach einem Wechsel beginnt er neu.
+    private var letzterAnbieter: org.phioster.jarvis.brain.Provider? = null
+
+    /** Eine Sitzung mit Werkzeugen und dem gemeinsamen Verlauf. */
+    private fun neueSitzung(eingabe: SpeechInput, getippt: Boolean): AssistantSession {
+        val app = application as JarvisApp
+        // Anbieter einmal je Gespraech festhalten: Anschluss und Anzeige muessen zusammenpassen.
+        val cfg = settings.brainConfig()
+        if (letzterAnbieter != null && letzterAnbieter != cfg.provider) app.verlauf.leeren()
+        letzterAnbieter = cfg.provider
+        return AssistantSession(
+            speech = eingabe,
+            brain = brainFor(cfg),
+            voice = voice,
+            systemPrompt = SYSTEM_PROMPT,
+            anbieter = { cfg.provider.label },
+            tools = app.tools,
+            verlauf = app.verlauf,
+            getippt = getippt,
+        )
+    }
 
     private val askMic = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
@@ -164,6 +186,14 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                // Der Satz des letzten Werkzeugs bleibt stehen, bis die naechste
+                // Frage kommt -- zum Ablesen, auch nachdem er gesprochen ist. Eine
+                // neue Sitzung beginnt mit null und raeumt ihn damit weg.
+                var letztesErgebnis by remember { mutableStateOf<String?>(null) }
+                LaunchedEffect(session) {
+                    session?.ergebnis?.collect { letztesErgebnis = it }
+                }
+
                 val stimmStatus by (application as JarvisApp).stimmStatus.collectAsState()
 
                 if (zeigeEinstellungen) {
@@ -177,15 +207,7 @@ class MainActivity : ComponentActivity() {
                     MainScreen(
                         state = zustand,
                         onAsk = { frage ->
-                            // Anbieter einmal je Gespraech festhalten: Anschluss und Anzeige muessen zusammenpassen.
-                            val cfg = settings.brainConfig()
-                            val s = AssistantSession(
-                                speech = TypedInput(frage),
-                                brain = brainFor(cfg),
-                                voice = voice,
-                                systemPrompt = SYSTEM_PROMPT,
-                                anbieter = { cfg.provider.label },
-                            )
+                            val s = neueSitzung(TypedInput(frage), getippt = true)
                             session = s
                             lifecycleScope.launch {
                                 runCatching { s.converse() }
@@ -201,15 +223,7 @@ class MainActivity : ComponentActivity() {
                             } else {
                                 val eingabe = AndroidSpeechInput(this@MainActivity, mic)
                                 laufendeAufnahme = eingabe
-                                // Anbieter einmal je Gespraech festhalten: Anschluss und Anzeige muessen zusammenpassen.
-                                val cfg = settings.brainConfig()
-                                val s = AssistantSession(
-                                    speech = eingabe,
-                                    brain = brainFor(cfg),
-                                    voice = voice,
-                                    systemPrompt = SYSTEM_PROMPT,
-                                    anbieter = { cfg.provider.label },
-                                )
+                                val s = neueSitzung(eingabe, getippt = false)
                                 session = s
                                 lifecycleScope.launch {
                                     runCatching { s.converse() }
@@ -221,6 +235,7 @@ class MainActivity : ComponentActivity() {
                         onStopListening = { laufendeAufnahme?.stopListening() },
                         onSettings = { zeigeEinstellungen = true },
                         messung = letzteMessung,
+                        ergebnis = letztesErgebnis,
                     )
                 }
             }

@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.ImeAction
@@ -68,6 +71,8 @@ fun MainScreen(
     onStopListening: () -> Unit,
     onSettings: () -> Unit,
     messung: Messung? = null,
+    /** Der Satz des letzten Werkzeugs; bleibt stehen, bis die naechste Frage kommt. */
+    ergebnis: String? = null,
 ) {
     var eingabe by remember { mutableStateOf("") }
     val zustand by state
@@ -87,7 +92,29 @@ fun MainScreen(
         Kopfzeile(onSettings)
 
         Box(modifier = Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Statusblock(zustand)
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            ) {
+                // Waehrend ein Ergebnis gesprochen wird, steht es unten schon da --
+                // der Statusblock zeigt den Satz dann nicht noch einmal.
+                Statusblock(zustand, ohneText = ergebnis != null && zustand is SessionState.Speaking)
+                if (ergebnis != null) {
+                    Spacer(Modifier.height(24.dp))
+                    // Auswaehlbar: Masse will man kopieren koennen.
+                    SelectionContainer {
+                        Text(
+                            ergebnis,
+                            color = Accent,
+                            fontFamily = Mono,
+                            fontSize = 18.sp,
+                            lineHeight = 26.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
         }
 
         // Zeiten der letzten Antwort -- zum Vergleich der Anbieter.
@@ -195,12 +222,12 @@ private fun Kopfzeile(onSettings: () -> Unit) {
  * Dekoration statt Information.
  */
 @Composable
-private fun Statusblock(zustand: SessionState) {
+private fun Statusblock(zustand: SessionState, ohneText: Boolean = false) {
     val (glyphe, wort, text) = when (zustand) {
         SessionState.Idle -> Triple("○", "BEREIT", "")
         is SessionState.Listening -> Triple("◉", "HÖRT ZU", zustand.partial)
         SessionState.Thinking -> Triple("◐", "DENKT NACH", "")
-        is SessionState.Speaking -> Triple("◆", "SPRICHT", zustand.sentence)
+        is SessionState.Speaking -> Triple("◆", "SPRICHT", if (ohneText) "" else zustand.sentence)
         is SessionState.Failed -> Triple("✖", "FEHLER", zustand.message)
     }
     val gescheitert = zustand is SessionState.Failed

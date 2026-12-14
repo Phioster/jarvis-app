@@ -10,6 +10,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.phioster.jarvis.data.Settings
+import org.phioster.jarvis.session.Verlauf
+import org.phioster.jarvis.tools.AlarmTool
+import org.phioster.jarvis.tools.IntentRouter
+import org.phioster.jarvis.tools.TimerTool
+import org.phioster.jarvis.tools.ToolBox
+import org.phioster.jarvis.tools.ToolRegistry
+import org.phioster.jarvis.tools.Tools
+import org.phioster.jarvis.tools.WeatherTool
+import org.phioster.jarvis.tools.werkstattTools
+import org.phioster.jarvis.tools.werkzeugClient
 import java.io.File
 import org.phioster.jarvis.tts.PiperVoice
 import org.phioster.jarvis.tts.StimmStatus
@@ -44,6 +54,27 @@ class JarvisApp : Application() {
 
     /** Fuer die Statuszeile der Einstellungen; null, solange noch geprueft wird. */
     val stimmStatus = MutableStateFlow<StimmStatus?>(null)
+
+    /** Ein Verlauf fuer alle Fragen, gesprochen wie getippt (siehe [Verlauf]). */
+    val verlauf = Verlauf(System::currentTimeMillis)
+
+    /**
+     * Alle Werkzeuge: die Werkstatt-Rechner laufen ohne Netz, Timer und Wecker
+     * ueber die Uhr-App, das Wetter ueber einen freien Wetterdienst.
+     */
+    val tools: Tools by lazy {
+        val settings = Settings(this)
+        ToolBox(
+            IntentRouter(),
+            ToolRegistry(
+                werkstattTools() + listOf(
+                    TimerTool(this),
+                    AlarmTool(this),
+                    WeatherTool(werkzeugClient(), { settings.ort }, { settings.koordinaten }),
+                ),
+            ),
+        )
+    }
 
     private val einlesen = Mutex()
     private var geladenerAbdruck: String? = null
