@@ -39,8 +39,8 @@ class WeatherTest {
 
     @Test
     fun geocode_liefert_koordinaten_oder_nichts() {
-        val treffer = """{"results":[{"name":"Bochum","latitude":51.48,"longitude":7.22}]}"""
-        assertEquals(51.48 to 7.22, zerlegeGeocode(treffer))
+        val treffer = """{"results":[{"name":"Hamburg","latitude":53.55,"longitude":9.99}]}"""
+        assertEquals(53.55 to 9.99, zerlegeGeocode(treffer))
         assertNull(zerlegeGeocode("""{"generationtime_ms":0.2}"""))
     }
 
@@ -54,11 +54,11 @@ class WeatherTest {
     @Test
     fun der_satz_nennt_ort_und_gradzahlen() {
         val w = zerlegeWetter(antwort)
-        val heute = wetterSatz("Bochum", "heute", w, Phrasing(Random(1)))
-        assertTrue(heute.contains("Bochum"), heute)
+        val heute = wetterSatz("Hamburg", "heute", w, Phrasing(Random(1)))
+        assertTrue(heute.contains("Hamburg"), heute)
         assertTrue(heute.contains("18"), heute)
 
-        val morgen = wetterSatz("Bochum", "morgen", w, Phrasing(Random(1)))
+        val morgen = wetterSatz("Hamburg", "morgen", w, Phrasing(Random(1)))
         assertTrue(morgen.contains("20"), morgen)
         assertTrue(morgen.contains("Regen"), morgen)
     }

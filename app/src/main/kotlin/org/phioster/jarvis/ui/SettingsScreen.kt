@@ -11,6 +11,16 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import org.phioster.jarvis.tools.geocodeUrl
+import org.phioster.jarvis.tools.holeText
+import org.phioster.jarvis.tools.werkzeugClient
+import org.phioster.jarvis.tools.zerlegeGeocode
+import org.phioster.jarvis.ui.theme.ErrRed
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -59,13 +69,24 @@ fun SettingsScreen(
     var key by remember { mutableStateOf(settings.apiKey(provider)) }
     var modell by remember { mutableStateOf(settings.storedModel(provider)) }
     var paletteId by remember { mutableStateOf(settings.paletteId) }
+    var ort by remember { mutableStateOf(settings.ort) }
+    var ortFehler by remember { mutableStateOf(false) }
+    val bereich = rememberCoroutineScope()
 
     Column(
         modifier = Modifier.fillMaxSize().background(Base)
             .windowInsetsPadding(WindowInsets.systemBars)
+            .imePadding()
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
+      // Alles ausser dem Speichern-Knopf rollt: mit Wohnort und Stimme passt
+      // der Inhalt nicht mehr sicher auf einen Bildschirm, erst recht nicht
+      // ueber der Tastatur.
+      Column(
+        modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+      ) {
         Text(
             "EINSTELLUNGEN",
             color = Accent,
@@ -123,13 +144,41 @@ fun SettingsScreen(
             fontSize = 12.sp,
         )
 
-        Spacer(Modifier.weight(1f))
+        Abschnitt("wohnort")
+        Feld(ort, "z. B. Hamburg") { ort = it; ortFehler = false }
+        if (ortFehler) {
+            Text("Ort nicht gefunden.", color = ErrRed, fontFamily = Mono, fontSize = 12.sp)
+        }
+      }
 
         Button(
             onClick = {
                 settings.setApiKey(provider, key)
                 settings.setModel(provider, modell)
-                onBack()
+                when {
+                    ort.isBlank() && settings.ort.isNotBlank() -> {
+                        settings.loescheOrt()
+                        onBack()
+                    }
+                    ort.isNotBlank() && ort != settings.ort -> {
+                        // onBack() gehoert INS launch, hinter das Aufloesen: der Bereich aus
+                        // rememberCoroutineScope stirbt, sobald der Bildschirm die Komposition
+                        // verlaesst. Scheitert das Aufloesen (kein Netz, Tippfehler), bleibt
+                        // der Bildschirm offen und zeigt den Fehler.
+                        bereich.launch {
+                            val koordinaten = runCatching {
+                                zerlegeGeocode(holeText(werkzeugClient(), geocodeUrl(ort)))
+                            }.getOrNull()
+                            if (koordinaten != null) {
+                                settings.setzeOrt(ort, koordinaten.first, koordinaten.second)
+                                onBack()
+                            } else {
+                                ortFehler = true
+                            }
+                        }
+                    }
+                    else -> onBack()
+                }
             },
             shape = RoundedCornerShape(4.dp),
             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Base),

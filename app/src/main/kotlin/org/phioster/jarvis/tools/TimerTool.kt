@@ -18,7 +18,7 @@ class TimerTool(
 
     override val spec = ToolSpec(
         name = "timer",
-        beschreibung = "Stellt einen Timer über eine Dauer in Sekunden.",
+        beschreibung = "Stellt einen Timer in der Uhr-App. Die Dauer selbst in Sekunden umrechnen (5 Minuten = 300).",
         schema = """
             {"type":"object",
              "properties":{"sekunden":{"type":"integer","description":"Dauer in Sekunden"}},
@@ -47,6 +47,10 @@ class TimerTool(
             ToolResult.Erfolg(phrasing.variante(bestaetigung(sekunden)))
         } catch (e: ActivityNotFoundException) {
             ToolResult.Fehlschlag("Ich finde keine Uhr-App auf dem Handy.")
+        } catch (e: SecurityException) {
+            // Ohne SET_ALARM im Manifest (oder wenn die Uhr-App den Aufruf
+            // ablehnt) kaeme sonst nur „der Dienst antwortet nicht".
+            ToolResult.Fehlschlag("Ich darf das nicht stellen. Die Berechtigung fehlt.")
         }
     }
 
@@ -71,12 +75,12 @@ class AlarmTool(
 
     override val spec = ToolSpec(
         name = "wecker",
-        beschreibung = "Stellt einen Wecker auf eine Uhrzeit.",
+        beschreibung = "Stellt einen Wecker in der Uhr-App auf eine Uhrzeit (24-Stunden-Zählung).",
         schema = """
             {"type":"object",
              "properties":{
-               "stunde":{"type":"integer","minimum":0,"maximum":23},
-               "minute":{"type":"integer","minimum":0,"maximum":59}},
+               "stunde":{"type":"integer","minimum":0,"maximum":23,"description":"Stunde, 0 bis 23"},
+               "minute":{"type":"integer","minimum":0,"maximum":59,"description":"Minute, 0 bis 59"}},
              "required":["stunde"]}
         """.trimIndent(),
         fristMs = 1_000L,
@@ -112,6 +116,10 @@ class AlarmTool(
             )
         } catch (e: ActivityNotFoundException) {
             ToolResult.Fehlschlag("Ich finde keine Uhr-App auf dem Handy.")
+        } catch (e: SecurityException) {
+            // Ohne SET_ALARM im Manifest (oder wenn die Uhr-App den Aufruf
+            // ablehnt) kaeme sonst nur „der Dienst antwortet nicht".
+            ToolResult.Fehlschlag("Ich darf das nicht stellen. Die Berechtigung fehlt.")
         }
     }
 }

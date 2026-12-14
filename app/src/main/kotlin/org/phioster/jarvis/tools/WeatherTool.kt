@@ -18,12 +18,12 @@ class WeatherTool(
 
     override val spec = ToolSpec(
         name = "wetter",
-        beschreibung = "Aktuelles Wetter und Vorhersage für heute oder morgen.",
+        beschreibung = "Wetter für heute oder morgen, am Wohnort oder an einem genannten Ort. IMMER benutzen, nie Wetter erfinden.",
         schema = """
             {"type":"object",
              "properties":{
                "ort":{"type":"string","description":"Ortsname; fehlt er, gilt der Wohnort"},
-               "tag":{"type":"string","enum":["heute","morgen"]}},
+               "tag":{"type":"string","enum":["heute","morgen"],"description":"heute oder morgen"}},
              "required":["tag"]}
         """.trimIndent(),
         fristMs = 4_000L,
