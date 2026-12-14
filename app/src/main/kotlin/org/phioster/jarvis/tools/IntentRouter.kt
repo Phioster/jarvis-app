@@ -42,6 +42,9 @@ class IntentRouter {
         // Dieselbe Nebenwirkungs-Absicherung wie beim Timer.
         if (NEGATION.containsMatchIn(text)) return null
         if (!WECKER_WORT.containsMatchIn(text)) return null
+        // „7 Uhr abends", „viertel vor 7", „halb 8", ein anderer Tag: das Muster
+        // kennt nur Stunde und Minute. Alles andere rechnet das Modell um.
+        if (WECKER_ZUSATZ.containsMatchIn(text) || UNBEKANNTER_TAG.containsMatchIn(text)) return null
         val t = UHRZEIT.find(text) ?: return null
         val stunde = t.groupValues[1].toInt()
         val minute = t.groupValues[2].toIntOrNull() ?: 0
@@ -52,18 +55,20 @@ class IntentRouter {
     private fun werkstatt(satz: String, getippt: Boolean): ToolCall? {
         fun klasse(k: String) = k.replace(" ", "")
         fun mitHerkunft(args: Map<String, String>) = if (getippt) args + ("getippt" to "ja") else args
-        MITTE.matchEntire(satz)?.let { m ->
-            fun abmass(roh: String) = roh.lowercase().replace("minus", "-").replace("plus", "+")
-                .replace('−', '-').replace('–', '-').replace(" ", "")
-            val a = abmass(m.groupValues[3])
-            val b = abmass(m.groupValues[4])
-            val mitWort = m.groupValues[1].isNotEmpty()
-            // Ohne das Wort „Mitte" muss mindestens ein Abmass ein Kommawert sein:
-            // „10 minus 3 minus 2" ist eine Rechnung, kein Zeichnungsmass.
-            val wieZeichnung = listOf(a, b).any { ',' in it || '.' in it }
-            if ((mitWort || wieZeichnung) && !(a == "0" && b == "0")) {
-                return ToolCall("toleranzmitte", mapOf("nennmass" to m.groupValues[2], "abmass_oben" to a, "abmass_unten" to b))
-            }
+        fun abmass(roh: String) = roh.lowercase().replace("minus", "-").replace("plus", "+")
+            .replace('−', '-').replace('–', '-').replace(" ", "")
+        fun mitte(m: MatchResult): ToolCall? {
+            val a = abmass(m.groupValues[2])
+            val b = abmass(m.groupValues[3])
+            if (a == "0" && b == "0") return null
+            return ToolCall("toleranzmitte", mapOf("nennmass" to m.groupValues[1], "abmass_oben" to a, "abmass_unten" to b))
+        }
+        // Mit dem Wort „Mitte" ist die Absicht klar. Ohne das Wort greift nur die
+        // Schreibweise einer Zeichnung: Vorzeichen direkt an der Zahl und ein
+        // Kommawert. „100 - 0,5 - 0,25" oder „10 minus 3,5 minus 2" sind Rechnungen.
+        MITTE_WORT.matchEntire(satz)?.let { m -> mitte(m)?.let { return it } }
+        MITTE_ZEICHNUNG.matchEntire(satz)?.let { m ->
+            if (listOf(m.groupValues[2], m.groupValues[3]).any { ',' in it || '.' in it }) mitte(m)?.let { return it }
         }
         PASSUNG.matchEntire(satz)?.let { m ->
             return ToolCall(
@@ -110,6 +115,7 @@ class IntentRouter {
     private companion object {
         val TIMER_WORT = Regex("""\b(timer|eieruhr|stoppuhr)\b""")
         val WECKER_WORT = Regex("""\bwecker\b|\bweck mich\b""")
+        val WECKER_ZUSATZ = Regex("""\b(abends|nachmittags|mittags|nachts|halb|viertel|dreiviertel|vor|nach)\b""")
 
         // Die Ziffernschutze sind Absicht, aus demselben Grund wie in Zahlwoerter.kt:
         // ohne (?!\d) hinter der Minute macht „7 Uhr 305" stillschweigend 7:30.
@@ -167,9 +173,17 @@ class IntentRouter {
         const val ZAHL = """(\d+(?:[.,]\d+)?)"""
         const val KLASSE = """((?:js|[a-hjkmnpr])\s?\d{1,2})"""
         const val TEIL = """(bohrung|welle|loch|zapfen)"""
+        // Das Nennmass darf nicht mitten in einer Zahl enden: sonst wird aus
+        // „250 minus 0,05" das Mass 25 mit den Abmassen 0 und -0,05.
+        const val NENN = """(\d+(?:[.,]\d+)?)(?![\d.,])"""
         const val ABMASS = """((?:[+\-−–]|plus\s|minus\s)\s*\d+(?:[.,]\d+)?|0)"""
-        val MITTE = Regex(
-            """^\s*((?:toleranz)?mitte\s+(?:von\s+)?)?$ZAHL\s*(?:mm\s*)?$ABMASS\s*(?:/|und\s|\s)\s*$ABMASS\s*[.?!]?\s*$""",
+        const val ABMASS_GEKLEBT = """([+\-−–]\d+(?:[.,]\d+)?|0)"""
+        val MITTE_WORT = Regex(
+            """^\s*(?:toleranz)?mitte\s+(?:von\s+)?$NENN\s*(?:mm\s*)?$ABMASS\s*(?:/|und\s|\s)\s*$ABMASS\s*[.?!]?\s*$""",
+            RegexOption.IGNORE_CASE,
+        )
+        val MITTE_ZEICHNUNG = Regex(
+            """^\s*$NENN\s*(?:mm\s*)?$ABMASS_GEKLEBT\s*(?:/|\s)\s*$ABMASS_GEKLEBT\s*[.?!]?\s*$""",
             RegexOption.IGNORE_CASE,
         )
         val PASSUNG = Regex(

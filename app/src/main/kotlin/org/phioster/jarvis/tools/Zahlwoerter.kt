@@ -28,7 +28,7 @@ private val EINHEIT = mapOf(
 )
 
 private val MUSTER = Regex(
-    """((?<!\d)\d{1,5}|[a-zäöüß]+)\s+(sekunden?|minuten?|stunden?)(?![a-zäöüß])""",
+    """((?<![\d.,])\d{1,5}|[a-zäöüß]+)\s+(sekunden?|minuten?|stunden?)(?![a-zäöüß])""",
     RegexOption.IGNORE_CASE,
 )
 
@@ -39,14 +39,21 @@ private val MUSTER = Regex(
 //   Hineinrutschen in laengere Ziffernfolgen, und die Begrenzung auf fuenf
 //   Stellen haelt den Int-Ueberlauf fern (99999 * 3600 < Int.MAX).
 
-/** Die erste Dauerangabe im Satz, in Sekunden. null, wenn keine da ist. */
+// - (?<![\d.,]) schliesst auch Kommazahlen aus: bei „1,5 Stunden" traefe sonst
+//   die 5 hinter dem Komma, und der Timer liefe fuenf Stunden.
+
+/**
+ * Die Dauerangabe im Satz, in Sekunden. null, wenn keine da ist -- oder mehr
+ * als eine („1 Stunde 30 Minuten"): das rechnet das Modell zusammen, statt
+ * dass hier stillschweigend nur die erste zaehlt.
+ */
 fun dauerInSekunden(text: String): Int? {
-    for (treffer in MUSTER.findAll(text.lowercase())) {
-        val zahl = zahl(treffer.groupValues[1]) ?: continue
-        val faktor = EINHEIT[treffer.groupValues[2]] ?: continue
-        return zahl * faktor
-    }
-    return null
+    val dauern = MUSTER.findAll(text.lowercase()).mapNotNull { treffer ->
+        val zahl = zahl(treffer.groupValues[1]) ?: return@mapNotNull null
+        val faktor = EINHEIT[treffer.groupValues[2]] ?: return@mapNotNull null
+        zahl * faktor
+    }.toList()
+    return dauern.singleOrNull()
 }
 
 private fun zahl(wort: String): Int? {

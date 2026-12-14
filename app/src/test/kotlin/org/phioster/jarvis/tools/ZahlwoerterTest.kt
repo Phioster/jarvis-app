@@ -34,8 +34,10 @@ class ZahlwoerterTest {
     }
 
     @Test
-    fun die_erste_angabe_gewinnt() {
-        assertEquals(300, dauerInSekunden("Timer fünf Minuten, nicht zehn Minuten"))
+    fun zwei_angaben_entscheidet_nicht_das_muster() {
+        // Frueher gewann die erste. Bei „1 Stunde 30 Minuten" waere das falsch,
+        // deshalb geht ein Satz mit zwei Dauern jetzt ans Modell.
+        assertNull(dauerInSekunden("Timer fünf Minuten, nicht zehn Minuten"))
     }
 
     @Test
@@ -59,5 +61,16 @@ class ZahlwoerterTest {
         assertEquals("2 Stunden", dauerInWorten(7200))
         assertEquals("45 Sekunden", dauerInWorten(45))
         assertEquals("eine Sekunde", dauerInWorten(1))
+    }
+
+    @Test
+    fun kommazahl_ist_keine_ganze_dauer() {
+        assertNull(dauerInSekunden("timer 1,5 stunden"))
+        assertNull(dauerInSekunden("timer 2.5 minuten"))
+    }
+
+    @Test
+    fun zwei_dauern_sind_nicht_eindeutig() {
+        assertNull(dauerInSekunden("timer 1 stunde 30 minuten"))
     }
 }

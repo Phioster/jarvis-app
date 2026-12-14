@@ -112,4 +112,12 @@ class AufrufSammlerTest {
         assertFalse(m.darf("a"))
         assertTrue(m.darf("b"))
     }
+
+    @Test
+    fun zwei_aufrufe_ohne_index_nur_der_erste() {
+        val s = AufrufSammler()
+        s.name(null, "rechnen"); s.argumente(null, """{"ausdruck":"1+1"}""")
+        s.name(null, "timer"); s.argumente(null, """{"sekunden":60}""")
+        assertEquals(ToolCall("rechnen", mapOf("ausdruck" to "1+1")), s.ersterAufruf())
+    }
 }

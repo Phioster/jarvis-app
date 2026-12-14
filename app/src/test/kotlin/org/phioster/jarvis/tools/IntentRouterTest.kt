@@ -215,4 +215,43 @@ class IntentRouterTest {
         assertEquals(ToolCall("wetter", mapOf("tag" to "heute")), router.route("Wie ist das Wetter in der Schweiz?"))
         assertEquals(ToolCall("wetter", mapOf("tag" to "heute")), router.route("Wie warm wird es in den Bergen?"))
     }
+
+    // --- Funde der Abschlussdurchsicht ---
+
+    @Test
+    fun zahl_mit_endnull_ist_kein_abmass() {
+        listOf("250 minus 0,05", "250 -0,05", "100 -0,5", "100 minus 0,5", "20 +0,1", "1,50 -0,05").forEach {
+            assertNull(router.route(it), "greift faelschlich: $it")
+            assertNull(router.route(it, getippt = true), "greift faelschlich (getippt): $it")
+        }
+    }
+
+    @Test
+    fun kettenrechnung_ist_keine_toleranzmitte() {
+        listOf("100 - 0,5 - 0,25", "10 minus 3,5 minus 2", "25 + 0,1 + 0,2", "25,4 minus 0,02 minus 0,05").forEach {
+            assertNull(router.route(it), "greift faelschlich: $it")
+        }
+        assertEquals("toleranzmitte", router.route("25,4 -0,02 -0,05", getippt = true)?.name)
+        assertEquals("toleranzmitte", router.route("Mitte 100 minus 0,5 minus 0,25")?.name)
+    }
+
+    @Test
+    fun timer_mit_kommazahl_oder_zwei_dauern_geht_ans_modell() {
+        assertNull(router.route("Timer 1,5 Stunden"))
+        assertNull(router.route("Timer 2.5 Minuten"))
+        assertNull(router.route("Timer 1 Stunde 30 Minuten"))
+        assertEquals(ToolCall("timer", mapOf("sekunden" to "300")), router.route("Timer 5 Minuten"))
+    }
+
+    @Test
+    fun wecker_mit_zusatz_geht_ans_modell() {
+        listOf(
+            "Wecker um 7 Uhr abends",
+            "Wecker um viertel vor 7 Uhr",
+            "Wecker um halb 8 Uhr",
+            "Wecker übermorgen um 7 Uhr",
+            "Wecker am Montag um 7 Uhr",
+        ).forEach { assertNull(router.route(it), "greift faelschlich: $it") }
+        assertEquals(ToolCall("wecker", mapOf("stunde" to "6", "minute" to "30")), router.route("Wecker um 6 Uhr 30"))
+    }
 }

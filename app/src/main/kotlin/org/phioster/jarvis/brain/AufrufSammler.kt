@@ -24,12 +24,22 @@ class AufrufSammler {
 
     /** Ein fehlender Index zaehlt als 0. Der Name wird gesetzt, nie angehaengt. */
     fun name(index: Int?, name: String) {
-        if (name.isNotEmpty()) teile.getOrPut(index ?: 0) { Teil() }.name = name
+        if (name.isEmpty()) return
+        val teil = teile.getOrPut(index ?: 0) { Teil() }
+        if (!vollstaendig(teil)) teil.name = name
     }
 
     fun argumente(index: Int?, stueck: String) {
-        teile.getOrPut(index ?: 0) { Teil() }.argumente.append(stueck)
+        val teil = teile.getOrPut(index ?: 0) { Teil() }
+        if (!vollstaendig(teil)) teil.argumente.append(stueck)
     }
+
+    // Manche Dienste schicken zwei Aufrufe ohne Index (oder beide mit 0). Ist
+    // der erste schon vollstaendig, darf der zweite ihn nicht ueberschreiben --
+    // sonst entstuende aus beiden ein unlesbarer und keiner liefe.
+    private fun vollstaendig(teil: Teil): Boolean =
+        teil.name.isNotEmpty() && teil.argumente.isNotBlank() &&
+            runCatching { Json.parseToJsonElement(teil.argumente.toString()) }.getOrNull() is JsonObject
 
     /** null, wenn kein Aufruf kam, der Name fehlt oder das JSON unlesbar ist. */
     fun ersterAufruf(): ToolCall? {

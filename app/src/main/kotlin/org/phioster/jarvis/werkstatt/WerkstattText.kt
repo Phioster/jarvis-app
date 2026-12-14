@@ -122,6 +122,8 @@ fun gewindeSatz(bezeichnung: String): String {
 fun drehzahlSatz(vc: Double?, n: Double?, d: Double): String {
     if (vc == null && n == null) return "Mir fehlt Schnittgeschwindigkeit oder Drehzahl."
     if (!(d > 0)) return "Der Durchmesser muss größer als null sein."
+    if (vc != null && !(vc > 0)) return "Die Schnittgeschwindigkeit muss größer als null sein."
+    if (vc == null && !(n!! > 0)) return "Die Drehzahl muss größer als null sein."
     return if (vc != null) {
         "Bei ${nenn(vc)} Meter pro Minute und Durchmesser ${nenn(d)}: ${rpm(vc, d).roundToLong()} Umdrehungen pro Minute."
     } else {
@@ -133,6 +135,8 @@ fun drehzahlSatz(vc: Double?, n: Double?, d: Double): String {
 fun rauheitSatz(vorschub: Double?, rz: Double?, radius: Double): String {
     if (vorschub == null && rz == null) return "Mir fehlt Vorschub oder Rz."
     if (!(radius > 0)) return "Der Radius muss größer als null sein."
+    if (vorschub != null && !(vorschub > 0)) return "Der Vorschub muss größer als null sein."
+    if (vorschub == null && !(rz!! > 0)) return "Rz muss größer als null sein."
     return if (vorschub != null) {
         "Vorschub ${nenn(vorschub)} bei Radius ${nenn(radius)}: Rz ${kurz(roughnessRz(vorschub, radius), 1)} und " +
             "Ra ${kurz(roughnessRa(vorschub, radius), 2)} Mikrometer, theoretisch."

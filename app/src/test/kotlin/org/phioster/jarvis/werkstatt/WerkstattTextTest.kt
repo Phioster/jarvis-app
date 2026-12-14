@@ -97,4 +97,12 @@ class WerkstattTextTest {
         assertEquals(emptyList<String>(), klassenFuer("zz9", null, getippt = false))
         assertEquals(emptyList<String>(), klassenFuer("H4", null, getippt = true))
     }
+
+    @Test
+    fun rauheitOhneSinnWirdEinSatz() {
+        assertEquals("Rz muss größer als null sein.", rauheitSatz(null, -3.0, 0.4))
+        assertEquals("Der Vorschub muss größer als null sein.", rauheitSatz(-0.1, null, 0.4))
+        assertEquals("Die Schnittgeschwindigkeit muss größer als null sein.", drehzahlSatz(-120.0, null, 40.0))
+        assertEquals("Die Drehzahl muss größer als null sein.", drehzahlSatz(null, 0.0, 40.0))
+    }
 }
