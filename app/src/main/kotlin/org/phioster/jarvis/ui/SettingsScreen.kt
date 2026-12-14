@@ -42,6 +42,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.phioster.jarvis.brain.Provider
@@ -116,7 +118,7 @@ fun SettingsScreen(
         }
 
         Abschnitt("schlüssel für ${provider.label}")
-        Feld(wert = key, platzhalter = "noch keiner hinterlegt") { key = it }
+        Feld(wert = key, platzhalter = "noch keiner hinterlegt", geheim = true) { key = it }
 
         Abschnitt("modell")
         Feld(wert = modell, platzhalter = provider.defaultModel) { modell = it }
@@ -199,11 +201,14 @@ private fun stimmZeile(status: StimmStatus?): String = when (status) {
  * ohnehin passiert -- beim Modell also der Standard des Anbieters.
  */
 @Composable
-private fun Feld(wert: String, platzhalter: String, onChange: (String) -> Unit) {
+private fun Feld(wert: String, platzhalter: String, geheim: Boolean = false, onChange: (String) -> Unit) {
     OutlinedTextField(
         value = wert,
         onValueChange = onChange,
         singleLine = true,
+        // Ein Schluessel wird als Punkte gezeigt: ein Screenshot der
+        // Einstellungen soll ihn nicht enthalten.
+        visualTransformation = if (geheim) PasswordVisualTransformation() else VisualTransformation.None,
         placeholder = { Text(platzhalter, color = DimInk, fontFamily = Mono) },
         textStyle = TextStyle(fontFamily = Mono, color = Accent, fontSize = 14.sp),
         colors = OutlinedTextFieldDefaults.colors(

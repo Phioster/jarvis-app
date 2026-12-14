@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import org.phioster.jarvis.BuildConfig
 import java.util.concurrent.ConcurrentLinkedDeque
 import java.util.concurrent.atomic.AtomicLong
 
@@ -86,7 +87,32 @@ import java.util.concurrent.atomic.AtomicLong
  * Position und setzt [speaking] auf den Satz, dessen Intervall sie gerade
  * enthaelt.
  */
-class PiperVoice(modelDir: File) : Voice {
+class PiperVoice(private val modelDir: File) : Voice {
+
+    private var letzterMitschnitt = 0L
+
+    /**
+     * Nur in der Testfassung: legt den Ton der letzten Antwort als rohes PCM
+     * (16 Bit, mono, Abtastrate der Stimme) und den Text dazu im privaten
+     * App-Ordner ab. So laesst sich genau das, was die App erzeugt hat, mit
+     * einer Probe ausserhalb der App vergleichen. Saetze einer Antwort werden
+     * angehaengt; nach zehn Sekunden Pause beginnt die Datei neu.
+     */
+    private fun mitschnitt(text: String, pcm: ShortArray) {
+        runCatching {
+            val ordner = modelDir.parentFile ?: return
+            val ton = File(ordner, "letzter-ton.pcm")
+            val worte = File(ordner, "letzter-ton.txt")
+            val jetzt = System.currentTimeMillis()
+            if (jetzt - letzterMitschnitt > 10_000) { ton.delete(); worte.delete() }
+            letzterMitschnitt = jetzt
+            val bytes = java.nio.ByteBuffer.allocate(pcm.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            pcm.forEach { bytes.putShort(it) }
+            java.io.FileOutputStream(ton, true).use { it.write(bytes.array()) }
+            worte.appendText(text + "\n")
+        }
+    }
+
 
     // Die Sprech-Einstellungen gehoeren zur Stimme und stehen in ihrer
     // Begleitdatei; sherpa-onnx liest diese Datei nicht selbst.
@@ -250,7 +276,8 @@ class PiperVoice(modelDir: File) : Voice {
                 // fuerDieStimme() nur hier: der angezeigte Text (PcmChunk.text, speaking)
                 // bleibt der urspruengliche -- auf dem Bildschirm soll "Cloud"
                 // stehen, nicht "Klaud".
-                val audio = tts.generate(text = fuerDieStimme(req.text), sid = 0, speed = 1.0f)
+                val fuerStimme = fuerDieStimme(req.text)
+                val audio = tts.generate(text = fuerStimme, sid = 0, speed = 1.0f)
                 val genMs = System.currentTimeMillis() - genStart
                 val samples = audio.samples
                 if (samples.isEmpty()) {
@@ -268,6 +295,7 @@ class PiperVoice(modelDir: File) : Voice {
                 val pcmArray = ShortArray(samples.size) { i ->
                     (samples[i].coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
                 }
+                if (BuildConfig.DEBUG) mitschnitt(fuerStimme, pcmArray)
                 // send() statt trySend(): der Kanal hat absichtlich nur wenig
                 // Kapazitaet, damit die Synthese der Wiedergabe nicht beliebig
                 // weit vorauslaeuft. Haengt die Wiedergabe hinterher, wartet
