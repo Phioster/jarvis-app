@@ -10,6 +10,7 @@ import org.phioster.jarvis.werkstatt.allgemeinSatz
 import org.phioster.jarvis.werkstatt.drehzahlSatz
 import org.phioster.jarvis.werkstatt.gewindeSatz
 import org.phioster.jarvis.werkstatt.klassenFuer
+import org.phioster.jarvis.werkstatt.mitteSatz
 import org.phioster.jarvis.werkstatt.parseNumber
 import org.phioster.jarvis.werkstatt.passungSatz
 import org.phioster.jarvis.werkstatt.rauheitSatz
@@ -103,6 +104,22 @@ fun werkstattTools(): List<Tool> = listOf(
             is Rechnung.Wert -> "${vorlesbar(ausdruck)} gleich ${zahlText(r.zahl)}."
             is Rechnung.Fehler -> r.satz
         }
+    },
+    Werkzeug(
+        "toleranzmitte",
+        "Mitte einer Toleranz: aus Nennmaß und zwei Abmaßen (z. B. 25,4 -0,02 -0,05) das Mittenmaß, das Plus/Minus und die Grenzmaße. " +
+            "IMMER benutzen, wenn nach Mitte, Mittelwert oder Toleranzmitte eines Maßes gefragt wird.",
+        listOf(
+            Feld("nennmass", "Nennmaß in Millimetern, z. B. 25,4."),
+            Feld("abmass_oben", "Erstes Abmaß in Millimetern mit Vorzeichen, z. B. -0,02 oder +0,1."),
+            Feld("abmass_unten", "Zweites Abmaß in Millimetern mit Vorzeichen, z. B. -0,05 oder 0."),
+        ),
+    ) { a ->
+        mitteSatz(
+            a.text("nennmass", "das Nennmaß"),
+            a.text("abmass_oben", "das obere Abmaß"),
+            a.text("abmass_unten", "das untere Abmaß"),
+        )
     },
     Werkzeug(
         "iso_toleranz",

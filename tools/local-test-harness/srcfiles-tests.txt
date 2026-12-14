@@ -24,3 +24,4 @@ tools/ZahlwoerterTest.kt
 tools/PhrasingTest.kt
 tools/WeatherTest.kt
 tools/WerkstattToolsTest.kt
+werkstatt/ToleranzMitteTest.kt

@@ -92,6 +92,21 @@ class IntentRouterTest {
     }
 
     @Test
+    fun toleranzmitte_aus_mass_und_zwei_abmassen() {
+        val erwartet = ToolCall("toleranzmitte", mapOf("nennmass" to "25,4", "abmass_oben" to "-0,02", "abmass_unten" to "-0,05"))
+        assertEquals(erwartet, router.route("25,4 -0,02 -0,05"))
+        assertEquals(erwartet, router.route("25,4 -0,02/-0,05"))
+        assertEquals(erwartet, router.route("Mitte von 25,4 minus 0,02 und minus 0,05?"))
+        assertEquals(
+            ToolCall("toleranzmitte", mapOf("nennmass" to "30", "abmass_oben" to "+0,021", "abmass_unten" to "0")),
+            router.route("Toleranzmitte 30 +0,021 0"),
+        )
+        // Ganze Zahlen ohne das Wort „Mitte" sind eine Rechnung, kein Zeichnungsmass.
+        assertNull(router.route("10 minus 3 minus 2"))
+        assertNull(router.route("30 0 0"))
+    }
+
+    @Test
     fun gewinde_nur_allein() {
         assertEquals(ToolCall("gewinde", mapOf("bezeichnung" to "M8")), router.route("M8"))
         assertEquals(ToolCall("gewinde", mapOf("bezeichnung" to "M8x1")), router.route("Gewinde m 8 mal 1"))

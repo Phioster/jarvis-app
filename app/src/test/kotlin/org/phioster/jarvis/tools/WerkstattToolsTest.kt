@@ -15,9 +15,9 @@ class WerkstattToolsTest {
     private suspend fun lauf(name: String, vararg args: Pair<String, String>) = alle.getValue(name).run(mapOf(*args)).satz
 
     @Test
-    fun es_gibt_genau_die_sieben_werkzeuge() {
+    fun es_gibt_genau_die_acht_werkzeuge() {
         assertEquals(
-            setOf("rechnen", "iso_toleranz", "passung", "allgemeintoleranz", "gewinde", "drehzahl", "rauheit"),
+            setOf("rechnen", "toleranzmitte", "iso_toleranz", "passung", "allgemeintoleranz", "gewinde", "drehzahl", "rauheit"),
             alle.keys,
         )
     }
@@ -77,6 +77,15 @@ class WerkstattToolsTest {
         assertEquals("Mir fehlt die Welle.", lauf("passung", "nennmass" to "25", "bohrung" to "H7"))
         assertEquals("120 mittel: plus/minus 0,3 Millimeter.", lauf("allgemeintoleranz", "nennmass" to "120", "klasse" to "mittel"))
         assertTrue(lauf("gewinde", "bezeichnung" to "M8").startsWith("M8: Steigung 1,25"))
+    }
+
+    @Test
+    fun toleranzmitte() = runTest {
+        assertEquals(
+            "25,4 minus 0,02 und minus 0,05: Mitte 25,365, plus/minus 0,015 Millimeter. Kleinstmaß 25,35, Größtmaß 25,38.",
+            lauf("toleranzmitte", "nennmass" to "25,4", "abmass_oben" to "-0,02", "abmass_unten" to "-0,05"),
+        )
+        assertEquals("Mir fehlt das untere Abmaß.", lauf("toleranzmitte", "nennmass" to "25,4", "abmass_oben" to "-0,02"))
     }
 
     @Test

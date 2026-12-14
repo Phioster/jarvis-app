@@ -140,3 +140,39 @@ fun rauheitSatz(vorschub: Double?, rz: Double?, radius: Double): String {
         "Für Rz ${nenn(rz!!)} bei Radius ${nenn(radius)}: Vorschub ${kurz(feedForRz(rz, radius), 3)} Millimeter pro Umdrehung."
     }
 }
+
+private fun dezimal(roh: String): java.math.BigDecimal? {
+    val t = roh.lowercase().replace("millimeter", "").replace("mm", "")
+        .replace("minus", "-").replace("plus", "+").replace('−', '-').replace('–', '-')
+        .replace(" ", "").replace(',', '.')
+    if (t.isEmpty() || t.count { it == '.' } > 1) return null
+    return t.toBigDecimalOrNull()
+}
+
+private fun genau(z: java.math.BigDecimal): String =
+    if (z.signum() == 0) "0" else z.stripTrailingZeros().toPlainString().replace('.', ',')
+
+private fun abmassGenau(z: java.math.BigDecimal): String = when (z.signum()) {
+    0 -> "0"
+    1 -> "plus ${genau(z)}"
+    else -> "minus ${genau(z.negate())}"
+}
+
+/**
+ * Mitte einer Toleranz aus Nennmass und zwei Abmassen in Millimetern -- fuer
+ * Zeichnungsmasse, deren Abmasse beide im Plus oder beide im Minus liegen.
+ * Dezimal genau, nichts wird gerundet. Die Reihenfolge der Abmasse ist egal.
+ */
+fun mitteSatz(nennmass: String, abmassA: String, abmassB: String): String {
+    val n = dezimal(nennmass) ?: return "Das Nennmaß ${nennmass.trim()} verstehe ich nicht."
+    val a = dezimal(abmassA) ?: return "Das Abmaß ${abmassA.trim()} verstehe ich nicht."
+    val b = dezimal(abmassB) ?: return "Das Abmaß ${abmassB.trim()} verstehe ich nicht."
+    if (a.compareTo(b) == 0) return "Beide Abmaße sind gleich, da gibt es keine Mitte."
+    val oben = a.max(b)
+    val unten = a.min(b)
+    val zwei = java.math.BigDecimal(2)
+    val mitte = n.add(oben.add(unten).divide(zwei))
+    val halb = oben.subtract(unten).divide(zwei)
+    return "${genau(n)} ${abmassGenau(oben)} und ${abmassGenau(unten)}: Mitte ${genau(mitte)}, " +
+        "plus/minus ${genau(halb)} Millimeter. Kleinstmaß ${genau(n.add(unten))}, Größtmaß ${genau(n.add(oben))}."
+}

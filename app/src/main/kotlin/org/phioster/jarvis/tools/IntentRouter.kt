@@ -52,6 +52,19 @@ class IntentRouter {
     private fun werkstatt(satz: String, getippt: Boolean): ToolCall? {
         fun klasse(k: String) = k.replace(" ", "")
         fun mitHerkunft(args: Map<String, String>) = if (getippt) args + ("getippt" to "ja") else args
+        MITTE.matchEntire(satz)?.let { m ->
+            fun abmass(roh: String) = roh.lowercase().replace("minus", "-").replace("plus", "+")
+                .replace('−', '-').replace('–', '-').replace(" ", "")
+            val a = abmass(m.groupValues[3])
+            val b = abmass(m.groupValues[4])
+            val mitWort = m.groupValues[1].isNotEmpty()
+            // Ohne das Wort „Mitte" muss mindestens ein Abmass ein Kommawert sein:
+            // „10 minus 3 minus 2" ist eine Rechnung, kein Zeichnungsmass.
+            val wieZeichnung = listOf(a, b).any { ',' in it || '.' in it }
+            if ((mitWort || wieZeichnung) && !(a == "0" && b == "0")) {
+                return ToolCall("toleranzmitte", mapOf("nennmass" to m.groupValues[2], "abmass_oben" to a, "abmass_unten" to b))
+            }
+        }
         PASSUNG.matchEntire(satz)?.let { m ->
             return ToolCall(
                 "passung",
@@ -154,6 +167,11 @@ class IntentRouter {
         const val ZAHL = """(\d+(?:[.,]\d+)?)"""
         const val KLASSE = """((?:js|[a-hjkmnpr])\s?\d{1,2})"""
         const val TEIL = """(bohrung|welle|loch|zapfen)"""
+        const val ABMASS = """((?:[+\-−–]|plus\s|minus\s)\s*\d+(?:[.,]\d+)?|0)"""
+        val MITTE = Regex(
+            """^\s*((?:toleranz)?mitte\s+(?:von\s+)?)?$ZAHL\s*(?:mm\s*)?$ABMASS\s*(?:/|und\s|\s)\s*$ABMASS\s*[.?!]?\s*$""",
+            RegexOption.IGNORE_CASE,
+        )
         val PASSUNG = Regex(
             """^\s*(?:passung\s+)?$ZAHL\s*$KLASSE\s*(?:/|\s)\s*$KLASSE\s*[.?!]?\s*$""",
             RegexOption.IGNORE_CASE,
