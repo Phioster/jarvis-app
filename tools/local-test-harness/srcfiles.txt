@@ -20,3 +20,11 @@ tts/SpeechText.kt
 tts/StimmOrdner.kt
 tts/StimmConfig.kt
 brain/ClaudeVerlauf.kt
+werkstatt/Toleranz.kt
+werkstatt/Iso286Data.kt
+werkstatt/Iso.kt
+werkstatt/Allgemein.kt
+werkstatt/GewindeData.kt
+werkstatt/Gewinde.kt
+werkstatt/Schnitt.kt
+werkstatt/Zahl.kt

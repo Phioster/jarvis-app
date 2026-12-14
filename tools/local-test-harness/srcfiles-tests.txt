@@ -10,3 +10,9 @@ tts/SpeechTextTest.kt
 tts/StimmOrdnerTest.kt
 tts/StimmConfigTest.kt
 brain/ClaudeVerlaufTest.kt
+werkstatt/IsoTest.kt
+werkstatt/AllgemeinTest.kt
+werkstatt/GewindeTest.kt
+werkstatt/SchnittTest.kt
+werkstatt/ZahlTest.kt
+werkstatt/IsoFestwerteTest.kt
