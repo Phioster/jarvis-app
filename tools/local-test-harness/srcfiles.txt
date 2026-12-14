@@ -30,3 +30,11 @@ werkstatt/Schnitt.kt
 werkstatt/Zahl.kt
 werkstatt/Rechner.kt
 werkstatt/WerkstattText.kt
+tools/Tool.kt
+tools/ToolRegistry.kt
+tools/ToolBox.kt
+tools/IntentRouter.kt
+tools/Zahlwoerter.kt
+tools/Phrasing.kt
+tools/WeatherText.kt
+tools/WeatherApi.kt

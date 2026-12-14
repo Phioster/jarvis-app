@@ -1,5 +1,8 @@
 package org.phioster.jarvis.fakes
 
+import org.phioster.jarvis.tools.ToolCall
+import org.phioster.jarvis.tools.ToolSpec
+import org.phioster.jarvis.tools.Tools
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -107,3 +110,32 @@ class FlakyBrain(private val antworten: MutableList<List<String>>) : Brain {
     }
 }
 
+
+/**
+ * Liefert fuer die vorbereiteten Saetze eine Werkzeugantwort, fuer alles andere
+ * null. Zaehlt mit, damit ein Test belegen kann, dass das Backend NICHT gefragt
+ * wurde -- das ist der ganze Sinn des Werkzeugwegs.
+ */
+class FakeTools(
+    private val antworten: Map<String, String> = emptyMap(),
+    private val aufrufAntworten: Map<String, String> = emptyMap(),
+    private val liste: List<ToolSpec> = emptyList(),
+) : Tools {
+    var aufrufe = 0
+        private set
+    val gelaufen = mutableListOf<ToolCall>()
+    val getipptGesehen = mutableListOf<Boolean>()
+
+    override suspend fun handle(utterance: String, getippt: Boolean): String? {
+        aufrufe++
+        getipptGesehen += getippt
+        return antworten[utterance]
+    }
+
+    override suspend fun run(call: ToolCall): String {
+        gelaufen += call
+        return aufrufAntworten[call.name] ?: "Dieses Werkzeug habe ich nicht."
+    }
+
+    override fun specs(): List<ToolSpec> = liste
+}

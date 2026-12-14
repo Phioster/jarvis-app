@@ -18,3 +18,8 @@ werkstatt/ZahlTest.kt
 werkstatt/IsoFestwerteTest.kt
 werkstatt/RechnerTest.kt
 werkstatt/WerkstattTextTest.kt
+tools/IntentRouterTest.kt
+tools/ToolBoxTest.kt
+tools/ZahlwoerterTest.kt
+tools/PhrasingTest.kt
+tools/WeatherTest.kt
