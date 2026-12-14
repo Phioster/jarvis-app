@@ -49,20 +49,66 @@ class SpeechTextTest {
      */
     @Test
     fun der_tausendertrenner_zwischen_ziffern_verschwindet() {
-        assertEquals("66800", fuerDieStimme("66\u202f800"))
-        assertEquals("78000", fuerDieStimme("78\u202f000"))
+        assertEquals("sechsundsechzigtausendachthundert", fuerDieStimme("66\u202f800"))
+        assertEquals("achtundsiebzigtausend", fuerDieStimme("78\u202f000"))
         assertEquals("1234567", fuerDieStimme("1\u202f234\u202f567"))
     }
 
     @Test
     fun das_schmale_leerzeichen_wird_sonst_ein_normales() {
-        assertEquals("etwa 66800 Euro", fuerDieStimme("etwa\u202f66\u202f800\u202fEuro"))
-        assertEquals("Stand: 22. August 2026", fuerDieStimme("Stand:\u202f22.\u202fAugust\u202f2026"))
+        assertEquals("etwa sechsundsechzigtausendachthundert Euro", fuerDieStimme("etwa\u202f66\u202f800\u202fEuro"))
+        assertEquals("Stand: 22. August zweitausendsechsundzwanzig", fuerDieStimme("Stand:\u202f22.\u202fAugust\u202f2026"))
     }
 
     @Test
     fun auch_das_geschuetzte_und_das_schmale_leerzeichen_der_anderen_sorte() {
-        assertEquals("5000 Euro", fuerDieStimme("5\u00a0000\u00a0Euro"))
-        assertEquals("5000 Euro", fuerDieStimme("5\u2009000\u2009Euro"))
+        assertEquals("fünftausend Euro", fuerDieStimme("5\u00a0000\u00a0Euro"))
+        assertEquals("fünftausend Euro", fuerDieStimme("5\u2009000\u2009Euro"))
+    }
+
+    // --- Zahlen ausschreiben: die Stimme hat ausgeschriebene Zahlen gelernt,
+    // bei Ziffern stockt sie („ein ... undvierzig", am Geraet gehoert 14.12.2026).
+
+    @Test
+    fun zahlwoerter() {
+        val erwartet = mapOf(
+            0 to "null", 1 to "eins", 7 to "sieben", 10 to "zehn", 11 to "elf", 12 to "zwölf", 16 to "sechzehn",
+            17 to "siebzehn", 20 to "zwanzig", 21 to "einundzwanzig", 30 to "dreißig", 41 to "einundvierzig",
+            66 to "sechsundsechzig", 70 to "siebzig", 100 to "einhundert", 101 to "einhunderteins",
+            120 to "einhundertzwanzig", 955 to "neunhundertfünfundfünfzig", 1000 to "eintausend",
+            1001 to "eintausendeins", 2026 to "zweitausendsechsundzwanzig", 21000 to "einundzwanzigtausend",
+            66800 to "sechsundsechzigtausendachthundert", 999999 to "neunhundertneunundneunzigtausendneunhundertneunundneunzig",
+        )
+        erwartet.forEach { (zahl, wort) -> assertEquals(wort, zahlwort(zahl), "$zahl") }
+    }
+
+    @Test
+    fun ganze_zahlen_werden_ausgeschrieben() {
+        assertEquals("Mindestspiel sieben, Höchstspiel einundvierzig Mikrometer.", fuerDieStimme("Mindestspiel 7, Höchstspiel 41 Mikrometer."))
+        assertEquals("neunhundertfünfundfünfzig Umdrehungen pro Minute.", fuerDieStimme("955 Umdrehungen pro Minute."))
+        assertEquals("Kernloch am Ende zwölf.", fuerDieStimme("Kernloch am Ende 12."))
+    }
+
+    @Test
+    fun kommazahlen_bekommen_komma_und_einzelne_ziffern() {
+        assertEquals("Mitte fünfundzwanzig Komma 3 6 5, plus/minus null Komma 0 1 5 Millimeter.", fuerDieStimme("Mitte 25,365, plus/minus 0,015 Millimeter."))
+        assertEquals("Steigung eins Komma 2 5 Millimeter.", fuerDieStimme("Steigung 1,25 Millimeter."))
+        assertEquals("Größtmaß fünfundzwanzig Komma 3 8.", fuerDieStimme("Größtmaß 25,38."))
+    }
+
+    @Test
+    fun was_keine_schlichte_zahl_ist_bleibt_stehen() {
+        listOf(
+            "am 22. August",        // Ordnungszahl: liest die Stimme selbst
+            "am 22.08. um 6:30 Uhr", // Datum und Uhrzeit
+            "Bohrung 25 H7",         // bleibt: 25 wird ausgeschrieben, H7 nicht -- siehe unten
+            "M8 und H7",
+            "Version 1.2.3",
+            "Nummer 007",
+            "1 Millimeter",          // „eins Millimeter" waere falsch
+            "1234567 Stueck",        // zu gross
+        ).filter { it != "Bohrung 25 H7" }.forEach { assertEquals(it, fuerDieStimme(it), it) }
+        assertEquals("Bohrung fünfundzwanzig H7", fuerDieStimme("Bohrung 25 H7"))
+        assertEquals("sechsundsechzigtausendachthundert Euro", fuerDieStimme("66\u202f800 Euro"))
     }
 }

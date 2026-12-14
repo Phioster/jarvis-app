@@ -23,7 +23,65 @@ fun fuerDieStimme(text: String): String {
     // espeak erkennt sie nicht als Wortgrenze, und dann geht auch die Ordnungszahl
     // verloren: „22. August" wurde zu „zweiundzwanzig August".
     LEERZEICHEN.forEach { t = t.replace(it, ' ') }
-    return t
+    return zahlenAusschreiben(t)
+}
+
+/**
+ * Schreibt schlichte Zahlen aus: „41" wird „einundvierzig", „25,365" wird
+ * „fünfundzwanzig Komma 3 6 5". Die Stimme ist an einem Hoerbuch gelernt, in
+ * dem Zahlen ausgeschrieben stehen; bei Ziffern setzt die Lautschrift eine
+ * Wortgrenze mitten in die Zahl, und die Stimme stockt („ein ... undvierzig").
+ *
+ * Alles, was keine schlichte Zahl ist, bleibt stehen und wird wie bisher
+ * gelesen: Ordnungszahlen und Daten („22. August", „22.08."), Uhrzeiten,
+ * Zahlen an Buchstaben („M8", „H7"), fuehrende Nullen, mehr als sechs Stellen
+ * -- und die einzelne 1, die vor einem Hauptwort „ein" heissen muesste.
+ */
+private fun zahlenAusschreiben(text: String): String = ZAHL.replace(text) { m ->
+    val ganz = m.groupValues[1]
+    val nachkomma = m.groupValues[2]
+    val danach = text.substring(m.range.last + 1)
+    val bleibt = ganz.length > 6 ||
+        (ganz.length > 1 && ganz.startsWith('0')) ||
+        (ganz == "1" && nachkomma.isEmpty()) ||
+        NACH_ORDNUNGSZAHL.containsMatchIn(danach)
+    if (bleibt) return@replace m.value
+    val wort = zahlwort(ganz.toInt())
+    if (nachkomma.isEmpty()) wort else "$wort Komma " + nachkomma.toList().joinToString(" ")
+}
+
+private val ZAHL = Regex("""(?<![\p{L}\d.:])(\d+)(?:,(\d+))?(?![\p{L}\d:])""")
+
+// Ein Punkt mit Ziffer oder Wort dahinter: Datum, Version oder Ordnungszahl.
+private val NACH_ORDNUNGSZAHL = Regex("""^\.(\d|\s*\p{L})""")
+
+private val EINER = listOf(
+    "null", "ein", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf",
+    "dreizehn", "vierzehn", "fünfzehn", "sechzehn", "siebzehn", "achtzehn", "neunzehn",
+)
+private val ZEHNER = listOf("", "", "zwanzig", "dreißig", "vierzig", "fünfzig", "sechzig", "siebzig", "achtzig", "neunzig")
+
+/** Das Zahlwort fuer 0 bis 999999, zusammengeschrieben wie im Buch. */
+fun zahlwort(n: Int): String {
+    require(n in 0..999_999)
+    // [amEnde]: nur die allein oder zuletzt stehende 1 heisst „eins".
+    fun unterTausend(x: Int, amEnde: Boolean): String {
+        val hunderter = x / 100
+        val rest = x % 100
+        val vorn = if (hunderter > 0) EINER[hunderter] + "hundert" else ""
+        val hinten = when {
+            rest == 0 -> ""
+            rest == 1 -> if (amEnde) "eins" else "ein"
+            rest < 20 -> EINER[rest]
+            rest % 10 == 0 -> ZEHNER[rest / 10]
+            else -> EINER[rest % 10] + "und" + ZEHNER[rest / 10]
+        }
+        return vorn + hinten
+    }
+    if (n == 0) return "null"
+    val tausender = n / 1000
+    val rest = n % 1000
+    return (if (tausender > 0) unterTausend(tausender, amEnde = false) + "tausend" else "") + unterTausend(rest, amEnde = true)
 }
 
 /**
