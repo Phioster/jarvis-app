@@ -16,3 +16,4 @@ werkstatt/GewindeTest.kt
 werkstatt/SchnittTest.kt
 werkstatt/ZahlTest.kt
 werkstatt/IsoFestwerteTest.kt
+werkstatt/RechnerTest.kt

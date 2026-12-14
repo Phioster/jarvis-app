@@ -28,3 +28,4 @@ werkstatt/GewindeData.kt
 werkstatt/Gewinde.kt
 werkstatt/Schnitt.kt
 werkstatt/Zahl.kt
+werkstatt/Rechner.kt
