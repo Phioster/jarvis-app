@@ -6,6 +6,7 @@ session/MicArbiterTest.kt
 session/AssistantSessionTest.kt
 brain/SentenceSplitterTest.kt
 brain/SseParserTest.kt
+brain/AufrufSammlerTest.kt
 tts/SpeechTextTest.kt
 tts/StimmOrdnerTest.kt
 tts/StimmConfigTest.kt

@@ -13,6 +13,7 @@ session/AssistantSession.kt
 brain/Brain.kt
 brain/SentenceSplitter.kt
 brain/SseParser.kt
+brain/AufrufSammler.kt
 brain/BrainConfig.kt
 stt/SpeechInput.kt
 tts/Voice.kt
