@@ -1,0 +1,12 @@
+# Alle lokal lauffaehigen Tests. Wird benutzt, wenn run.sh ohne Argumente laeuft.
+# Jede Aufgabe traegt ihre neue Testdatei hier ein.
+# fakes/Fakes.kt wird immer mit uebersetzt und gehoert nicht in diese Liste.
+SmokeTest.kt
+session/MicArbiterTest.kt
+session/AssistantSessionTest.kt
+brain/SentenceSplitterTest.kt
+brain/SseParserTest.kt
+tts/SpeechTextTest.kt
+tts/StimmOrdnerTest.kt
+tts/StimmConfigTest.kt
+brain/ClaudeVerlaufTest.kt

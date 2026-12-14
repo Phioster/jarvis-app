@@ -1,0 +1,22 @@
+# Die Teilmenge der App-Quellen, die ohne Android-SDK uebersetzt.
+# Jede Aufgabe traegt ihre neuen Dateien hier ein.
+#
+# Bewusst NICHT hier: alles mit android.*- oder okhttp-Importen
+# (OpenAiCompatBrain, AndroidSpeechInput, SystemVoice, PiperVoice,
+# VoiceModelInstaller, data/, ui/, MainActivity). Dafuer ist CI zustaendig.
+#
+# Fehlt eine Datei, schlaegt der App-Compile fehl — das Skript sagt das dann
+# auch, statt gruen zu melden.
+session/SessionState.kt
+session/MicArbiter.kt
+session/AssistantSession.kt
+brain/Brain.kt
+brain/SentenceSplitter.kt
+brain/SseParser.kt
+brain/BrainConfig.kt
+stt/SpeechInput.kt
+tts/Voice.kt
+tts/SpeechText.kt
+tts/StimmOrdner.kt
+tts/StimmConfig.kt
+brain/ClaudeVerlauf.kt

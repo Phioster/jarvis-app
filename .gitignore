@@ -1,0 +1,20 @@
+.gradle/
+build/
+local.properties
+*.keystore
+*.jks
+# Auch der feste Debug-Schluessel bleibt draussen: der Bau holt ihn aus dem
+# GitHub-Secret DEBUG_KEYSTORE_B64 (siehe .github/workflows/build.yml).
+*.apk
+app/libs/
+tools/local-test-harness/libs/
+tools/local-test-harness/classes/
+tools/local-test-harness/testclasses/
+tools/local-test-harness/compile.log
+.superpowers/
+
+# Private Stimme und Sprachdaten gehoeren nie ins Repo.
+*.onnx
+*.onnx.json
+espeak-ng-data*
+de_dict

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Die App ist immer dunkel, wie Sanctumd. Kein DayNight: der helle
+         Modus wuerde einen weissen Fensterhintergrund unter eine dunkle
+         Compose-Oberflaeche legen — daher der Blitz beim Start und die
+         graue Flaeche hinter den Eingabefeldern. -->
+    <style name="Theme.Jarvis" parent="android:Theme.DeviceDefault">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/jarvis_bg</item>
+        <item name="android:statusBarColor">@color/jarvis_bg</item>
+        <item name="android:navigationBarColor">@color/jarvis_bg</item>
+    </style>
+</resources>

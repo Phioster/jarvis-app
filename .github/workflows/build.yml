@@ -1,0 +1,52 @@
+name: build
+
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # sherpa-onnx (Piper-Stimme) hat kein Maven-Central-Artefakt. Das
+      # offizielle GitHub-Release-Asset wird deshalb hier vor dem Build
+      # geholt -- app/libs/ ist in .gitignore, CI sieht es sonst nicht.
+      - name: sherpa-onnx-AAR holen
+        env:
+          SHERPA_VERSION: "1.13.5"
+        run: |
+          mkdir -p app/libs
+          curl -fL -o app/libs/sherpa-onnx.aar \
+            "https://github.com/k2-fsa/sherpa-onnx/releases/download/v${SHERPA_VERSION}/sherpa-onnx-${SHERPA_VERSION}.aar"
+          ls -la app/libs/
+
+      - name: Festen Debug-Schluessel ablegen
+        env:
+          DEBUG_KEYSTORE_B64: ${{ secrets.DEBUG_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE_B64" ]; then
+            printf '%s' "$DEBUG_KEYSTORE_B64" | base64 -d > debug.keystore
+          fi
+
+      # Kein Wrapper im Repo: das Geraet hat kein Gradle, mit dem er sich
+      # erzeugen liesse. Die Action stellt Gradle bereit.
+      - name: Unit-Tests
+        run: gradle testDebugUnitTest --no-daemon
+
+      - name: Debug-APK bauen
+        run: gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug
+          path: app/build/outputs/apk/debug/app-debug.apk

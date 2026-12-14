@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Muss dem `background` der Standard-Palette (jarvis) entsprechen.
+         Aenderst du dort, aendere hier mit. -->
+    <color name="jarvis_bg">#FF0A1017</color>
+</resources>
