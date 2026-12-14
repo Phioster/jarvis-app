@@ -1,9 +1,19 @@
 package org.phioster.jarvis.brain
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.longOrNull
+
 /** Der Verlauf in der Form, die Claudes Messages-API verlangt. */
 data class ClaudeAnfrage(val system: String?, val nachrichten: List<ChatMessage>)
 
-/** Wird gesprochen, wenn Claude die Antwort ablehnt oder gar keinen Text liefert. */
+/** Wird gesprochen, wenn Claude die Antwort ablehnt oder weder Text noch Werkzeugwahl liefert. */
 const val CLAUDE_ABLEHNUNG = "Dazu kann ich leider nichts sagen, Sir."
 
 /**
@@ -38,3 +48,29 @@ fun fuerClaude(history: List<ChatMessage>): ClaudeAnfrage {
  * oder protokolliert werden.
  */
 fun schluesselBrauchbar(apiKey: String): Boolean = apiKey.isNotEmpty() && apiKey.all { it in '!'..'~' }
+
+/**
+ * Zerlegt das JSON-Schema eines Werkzeugs in das, was Claudes SDK getrennt
+ * haben will: die Felder (als schlichte Maps/Listen/Zahlen/Texte) und die
+ * Pflichtliste. Unlesbares wird zu "keine Felder" -- die Anfrage geht trotzdem.
+ */
+fun schemaFuerClaude(schema: String): Pair<Map<String, Any?>, List<String>> {
+    val objekt = runCatching { Json.parseToJsonElement(schema) }.getOrNull() as? JsonObject
+        ?: return emptyMap<String, Any?>() to emptyList()
+    val felder = (objekt["properties"] as? JsonObject)?.mapValues { schlicht(it.value) }.orEmpty()
+    val pflicht = (objekt["required"] as? JsonArray)
+        ?.mapNotNull { (it as? JsonPrimitive)?.takeIf { p -> p.isString }?.content }.orEmpty()
+    return felder to pflicht
+}
+
+private fun schlicht(e: JsonElement): Any? = when (e) {
+    is JsonNull -> null
+    is JsonObject -> e.mapValues { schlicht(it.value) }
+    is JsonArray -> e.map { schlicht(it) }
+    is JsonPrimitive -> when {
+        e.isString -> e.content
+        e.booleanOrNull != null -> e.booleanOrNull
+        e.longOrNull != null -> e.longOrNull
+        else -> e.doubleOrNull ?: e.content
+    }
+}

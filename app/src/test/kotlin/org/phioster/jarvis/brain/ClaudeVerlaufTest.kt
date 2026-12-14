@@ -74,4 +74,26 @@ class ClaudeVerlaufTest {
         assertEquals(false, schluesselBrauchbar("sk ant"))
         assertEquals(false, schluesselBrauchbar("schlüssel"))
     }
+
+    @Test
+    fun schema_wird_in_felder_und_pflichtliste_zerlegt() {
+        val (felder, pflicht) = schemaFuerClaude(
+            """{"type":"object","properties":{"sekunden":{"type":"integer","minimum":1,"description":"Dauer"},""" +
+                """"tag":{"type":"string","enum":["heute","morgen"]}},"required":["sekunden"]}""",
+        )
+        assertEquals(listOf("sekunden"), pflicht)
+        assertEquals(
+            mapOf(
+                "sekunden" to mapOf("type" to "integer", "minimum" to 1L, "description" to "Dauer"),
+                "tag" to mapOf("type" to "string", "enum" to listOf("heute", "morgen")),
+            ),
+            felder,
+        )
+    }
+
+    @Test
+    fun unlesbares_schema_wird_leer() {
+        assertEquals(emptyMap<String, Any?>() to emptyList<String>(), schemaFuerClaude("kein json"))
+        assertEquals(emptyMap<String, Any?>() to emptyList<String>(), schemaFuerClaude("{}"))
+    }
 }

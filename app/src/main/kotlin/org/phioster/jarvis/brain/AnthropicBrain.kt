@@ -3,6 +3,7 @@ package org.phioster.jarvis.brain
 import android.util.Log
 import com.anthropic.client.AnthropicClient
 import com.anthropic.client.okhttp.AnthropicOkHttpClient
+import com.anthropic.core.JsonValue
 import com.anthropic.errors.AnthropicException
 import com.anthropic.errors.AnthropicIoException
 import com.anthropic.errors.AnthropicServiceException
@@ -10,11 +11,16 @@ import com.anthropic.errors.RateLimitException
 import com.anthropic.models.messages.MessageCreateParams
 import com.anthropic.models.messages.StopReason
 import com.anthropic.models.messages.ThinkingConfigDisabled
+import com.anthropic.models.messages.Tool
+import com.anthropic.models.messages.ToolChoiceAuto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import org.phioster.jarvis.tools.ToolSpec
 import java.time.Duration
 
 /**
@@ -33,7 +39,10 @@ class AnthropicBrain(
     private val client: AnthropicClient = clientFuer(config.apiKey),
 ) : Brain {
 
-    override fun reply(history: List<ChatMessage>): Flow<String> = flow {
+    override fun reply(history: List<ChatMessage>): Flow<String> =
+        antworte(history, emptyList()).filterIsInstance<BrainStueck.Text>().map { it.text }
+
+    override fun antworte(history: List<ChatMessage>, werkzeuge: List<ToolSpec>): Flow<BrainStueck> = flow {
         if (!schluesselBrauchbar(config.apiKey)) throw BrainError.NoKey()
 
         val anfrage = fuerClaude(history)
@@ -47,19 +56,49 @@ class AnthropicBrain(
                     if (m.role == Role.ASSISTANT) addAssistantMessage(m.content) else addUserMessage(m.content)
                 }
             }
+            .apply {
+                if (werkzeuge.isNotEmpty()) {
+                    werkzeuge.forEach { w ->
+                        val (felder, pflicht) = schemaFuerClaude(w.schema)
+                        addTool(
+                            Tool.builder()
+                                .name(w.name)
+                                .description(w.beschreibung)
+                                .inputSchema(
+                                    Tool.InputSchema.builder()
+                                        .properties(JsonValue.from(felder))
+                                        .required(pflicht)
+                                        .build(),
+                                )
+                                .build(),
+                        )
+                    }
+                    // Es laeuft nur EIN Werkzeug je Frage -- also gar nicht erst
+                    // mehrere anbieten lassen.
+                    toolChoice(ToolChoiceAuto.builder().disableParallelToolUse(true).build())
+                }
+            }
             .build()
 
-        Log.i(DIAG, "Anfrage an ${config.provider.name}, Modell ${config.model}")
+        Log.i(DIAG, "Anfrage an ${config.provider.name}, Modell ${config.model}, Werkzeuge=${werkzeuge.size}")
         var textDa = false
         var abgelehnt = false
+        val sammler = AufrufSammler()
         try {
             client.messages().createStreaming(params).use { antwort ->
                 for (ereignis in antwort) {
-                    val text = ereignis.contentBlockDelta().orElse(null)?.delta()?.text()?.orElse(null)?.text()
+                    // Beginn eines Werkzeugaufrufs: der Name steht im Blockstart,
+                    // die Argumente folgen als JSON-Teilstuecke unter demselben Index.
+                    ereignis.contentBlockStart().orElse(null)?.let { start ->
+                        start.contentBlock().toolUse().orElse(null)?.let { sammler.name(start.index().toInt(), it.name()) }
+                    }
+                    val delta = ereignis.contentBlockDelta().orElse(null)
+                    val text = delta?.delta()?.text()?.orElse(null)?.text()
                     if (!text.isNullOrEmpty()) {
                         textDa = textDa || text.isNotBlank()
-                        emit(text)
+                        emit(BrainStueck.Text(text))
                     }
+                    delta?.delta()?.inputJson()?.orElse(null)?.let { sammler.argumente(delta.index().toInt(), it.partialJson()) }
                     val grund = ereignis.messageDelta().orElse(null)?.delta()?.stopReason()?.orElse(null)
                     if (grund != null) {
                         Log.i(DIAG, "Antwort beendet: ${grund.asString()}")
@@ -88,8 +127,13 @@ class AnthropicBrain(
             Log.w(DIAG, "Claude: ${e.javaClass.simpleName}")
             throw BrainError.Upstream(0)
         }
+        val aufruf = sammler.ersterAufruf()
+        if (aufruf != null && !abgelehnt) {
+            emit(BrainStueck.Aufruf(aufruf))
+            return@flow
+        }
         // Eine abgelehnte oder leere Antwort darf nicht als Schweigen enden.
-        if (abgelehnt || !textDa) emit((if (textDa) " " else "") + CLAUDE_ABLEHNUNG)
+        if (abgelehnt || !textDa) emit(BrainStueck.Text((if (textDa) " " else "") + CLAUDE_ABLEHNUNG))
     }.flowOn(Dispatchers.IO)
 
     private companion object {
