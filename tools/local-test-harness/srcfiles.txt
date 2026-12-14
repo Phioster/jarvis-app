@@ -38,3 +38,4 @@ tools/Zahlwoerter.kt
 tools/Phrasing.kt
 tools/WeatherText.kt
 tools/WeatherApi.kt
+tools/WerkstattTools.kt
