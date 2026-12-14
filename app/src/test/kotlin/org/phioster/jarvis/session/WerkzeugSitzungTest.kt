@@ -13,6 +13,7 @@ import org.phioster.jarvis.fakes.StueckBrain
 import org.phioster.jarvis.stt.Recognition
 import org.phioster.jarvis.tools.ToolCall
 import org.phioster.jarvis.tools.ToolSpec
+import org.phioster.jarvis.tools.mitAnzeige
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -172,5 +173,19 @@ class WerkzeugSitzungTest {
         assertEquals("Claude", m.anbieter)
         assertTrue(m.bisTextMs > 0)
         assertTrue(m.bisTonMs != null)
+    }
+
+    @Test
+    fun anzeige_und_gesprochenes_koennen_sich_unterscheiden() = runTest {
+        val voice = FakeVoice()
+        val antwort = mitAnzeige("250 minus 0,05 gleich 249,95.", "Das ergibt 249,95.")
+        val tools = FakeTools(aufrufAntworten = mapOf("rechnen" to antwort))
+        val brain = StueckBrain(listOf(BrainStueck.Aufruf(ToolCall("rechnen", mapOf("ausdruck" to "250-0,05")))))
+        val s = AssistantSession(fragen("Was ist 250 minus 0,05"), brain, voice, "x", tools = tools)
+        s.converse()
+        assertEquals(listOf("Das ergibt 249,95."), voice.spoken)
+        assertEquals("250 minus 0,05 gleich 249,95.", s.ergebnis.value)
+        // Im Verlauf steht die ganze Rechnung, damit „und mal 2" Zusammenhang hat.
+        assertEquals("250 minus 0,05 gleich 249,95.", s.history.last().content)
     }
 }

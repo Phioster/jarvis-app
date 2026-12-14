@@ -101,7 +101,12 @@ fun werkstattTools(): List<Tool> = listOf(
     ) { a ->
         val ausdruck = a.text("ausdruck", "der Ausdruck")
         when (val r = rechne(ausdruck)) {
-            is Rechnung.Wert -> "${vorlesbar(ausdruck)} gleich ${zahlText(r.zahl)}."
+            // Ein Satz voller Zahlen klingt hoelzern: gesprochen wird nur das
+            // Ergebnis, die Rechnung steht zum Nachlesen auf dem Bildschirm.
+            is Rechnung.Wert -> mitAnzeige(
+                anzeige = "${vorlesbar(ausdruck)} gleich ${zahlText(r.zahl)}.",
+                gesprochen = "Das ergibt ${zahlText(r.zahl)}.",
+            )
             is Rechnung.Fehler -> r.satz
         }
     },

@@ -18,6 +18,8 @@ import org.phioster.jarvis.stt.Recognition
 import org.phioster.jarvis.stt.SpeechInput
 import org.phioster.jarvis.tools.ToolCall
 import org.phioster.jarvis.tools.Tools
+import org.phioster.jarvis.tools.anzeigeVon
+import org.phioster.jarvis.tools.gesprochenVon
 import org.phioster.jarvis.tts.Voice
 
 /**
@@ -221,10 +223,13 @@ class AssistantSession(
             }
         }
         // Der Satz eines Werkzeugs wird unveraendert gesprochen und bleibt stehen.
-        suspend fun werkzeugSatz(satz: String) {
-            _ergebnis.value = satz
+        suspend fun werkzeugSatz(roh: String) {
+            // Anzeige und Verlauf bekommen den ganzen Satz, die Stimme den
+            // gesprochenen Teil (bei einer Rechnung nur das Ergebnis).
+            _ergebnis.value = anzeigeVon(roh)
             if (ganz.isNotBlank() && !ganz.last().isWhitespace()) ganz.append(' ')
-            ganz.append(satz)
+            ganz.append(anzeigeVon(roh))
+            val satz = gesprochenVon(roh)
             // Nur an Satzenden teilen: die Laengenregel des Teilers schnitte
             // sonst an einem Dezimalkomma („25," | „021").
             val teiler = SentenceSplitter(maxChars = Int.MAX_VALUE, ersteMaxChars = Int.MAX_VALUE)

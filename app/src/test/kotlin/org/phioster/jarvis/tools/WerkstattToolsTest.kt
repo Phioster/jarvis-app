@@ -36,11 +36,23 @@ class WerkstattToolsTest {
     }
 
     @Test
-    fun rechnen_nennt_ausdruck_und_ergebnis() = runTest {
-        assertEquals("12,5 mal 3,2 gleich 40.", lauf("rechnen", "ausdruck" to "12.5*3.2"))
-        assertEquals("(25,021 minus 25) mal 1000 gleich 21.", lauf("rechnen", "ausdruck" to "(25,021 - 25) * 1000"))
+    fun rechnen_zeigt_die_rechnung_und_spricht_nur_das_ergebnis() = runTest {
+        // Am Geraet gehoert (14.12.2026): ein Satz voller Zahlen klingt hoelzern.
+        // Gesprochen wird deshalb nur das Ergebnis; die Rechnung steht zum Nachlesen da.
+        val antwort = lauf("rechnen", "ausdruck" to "12.5*3.2")
+        assertEquals("12,5 mal 3,2 gleich 40.", anzeigeVon(antwort))
+        assertEquals("Das ergibt 40.", gesprochenVon(antwort))
+        assertEquals("(25,021 minus 25) mal 1000 gleich 21.", anzeigeVon(lauf("rechnen", "ausdruck" to "(25,021 - 25) * 1000")))
         assertEquals("Durch null kann ich nicht teilen.", lauf("rechnen", "ausdruck" to "5/0"))
         assertEquals("Mir fehlt der Ausdruck.", lauf("rechnen"))
+    }
+
+    @Test
+    fun ohne_trennung_ist_anzeige_gleich_gesprochen() {
+        assertEquals("M8: Steigung 1,25.", anzeigeVon("M8: Steigung 1,25."))
+        assertEquals("M8: Steigung 1,25.", gesprochenVon("M8: Steigung 1,25."))
+        assertEquals("a", anzeigeVon(mitAnzeige("a", "b")))
+        assertEquals("b", gesprochenVon(mitAnzeige("a", "b")))
     }
 
     @Test

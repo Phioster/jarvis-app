@@ -55,3 +55,17 @@ interface Tools {
 }
 
 const val UNBEKANNTES_WERKZEUG = "Dieses Werkzeug habe ich nicht."
+
+/*
+ * Ein Werkzeug darf etwas anderes zeigen, als es spricht: bei einer Rechnung
+ * steht die ganze Rechnung da, gesprochen wird nur das Ergebnis. Beides reist
+ * in EINEM Text, getrennt durch ein unsichtbares Zeichen -- ohne das Zeichen
+ * ist Anzeige gleich Gesprochenem.
+ */
+private const val TRENNER = '\u001F'
+
+fun mitAnzeige(anzeige: String, gesprochen: String): String = anzeige + TRENNER + gesprochen
+
+fun anzeigeVon(satz: String): String = satz.substringBefore(TRENNER)
+
+fun gesprochenVon(satz: String): String = satz.substringAfter(TRENNER)
