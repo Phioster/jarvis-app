@@ -111,4 +111,20 @@ class SpeechTextTest {
         assertEquals("Bohrung fünfundzwanzig H7", fuerDieStimme("Bohrung 25 H7"))
         assertEquals("sechsundsechzigtausendachthundert Euro", fuerDieStimme("66\u202f800 Euro"))
     }
+
+    @Test
+    fun abkuerzungen_werden_ausgesprochen() {
+        // Am Geraet gehoert (15.12.2026): „bzw." wurde buchstaeblich vorgelesen.
+        assertEquals("Welle beziehungsweise Bohrung.", fuerDieStimme("Welle bzw. Bohrung."))
+        assertEquals("Stahl, zum Beispiel C45, und so weiter.", fuerDieStimme("Stahl, z. B. C45, usw."))
+        assertEquals("zum Beispiel so, das heißt zirka zehn Stück.", fuerDieStimme("z.B. so, d. h. ca. 10 Stück."))
+        assertEquals("gegebenenfalls eventuell inklusive.", fuerDieStimme("ggf. evtl. inkl."))
+        assertEquals("unter anderem beziehungsweise.", fuerDieStimme("u. a. Bzw."))
+    }
+
+    @Test
+    fun woerter_die_nur_so_aussehen_bleiben_stehen() {
+        assertEquals("Das Deca.", fuerDieStimme("Das Deca."))
+        assertEquals("ca-Wert", fuerDieStimme("ca-Wert"))
+    }
 }

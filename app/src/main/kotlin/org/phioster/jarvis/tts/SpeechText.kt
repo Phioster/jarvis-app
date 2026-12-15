@@ -23,7 +23,36 @@ fun fuerDieStimme(text: String): String {
     // espeak erkennt sie nicht als Wortgrenze, und dann geht auch die Ordnungszahl
     // verloren: „22. August" wurde zu „zweiundzwanzig August".
     LEERZEICHEN.forEach { t = t.replace(it, ' ') }
-    return zahlenAusschreiben(t)
+    return zahlenAusschreiben(abkuerzungenAusschreiben(t))
+}
+
+// Die Stimme liest „bzw." buchstaeblich vor. Nur mit Punkt und als eigenes
+// Wort: „ca-Wert" und „Deca." bleiben, was sie sind.
+private val ABKUERZUNGEN = listOf(
+    "z\\.\\s?B\\." to "zum Beispiel",
+    "d\\.\\s?h\\." to "das heißt",
+    "u\\.\\s?a\\." to "unter anderem",
+    "bzw\\." to "beziehungsweise",
+    "usw\\." to "und so weiter",
+    "bspw\\." to "beispielsweise",
+    "ca\\." to "zirka",
+    "ggf\\." to "gegebenenfalls",
+    "evtl\\." to "eventuell",
+    "inkl\\." to "inklusive",
+    "exkl\\." to "exklusive",
+    "zzgl\\." to "zuzüglich",
+    "vgl\\." to "vergleiche",
+    "sog\\." to "sogenannte",
+    "mind\\." to "mindestens",
+).map { (muster, wort) -> Regex("(?<![\\p{L}\\d])$muster(\\s*$)?", RegexOption.IGNORE_CASE) to wort }
+
+private fun abkuerzungenAusschreiben(text: String): String {
+    var t = text
+    // Steht die Abkuerzung am Satzende, war ihr Punkt zugleich der Schlusspunkt.
+    ABKUERZUNGEN.forEach { (muster, wort) ->
+        t = muster.replace(t) { if (it.groups[1] != null) "$wort." else wort }
+    }
+    return t
 }
 
 /**
