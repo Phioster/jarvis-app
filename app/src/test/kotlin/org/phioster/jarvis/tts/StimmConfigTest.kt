@@ -94,4 +94,19 @@ class StimmConfigTest {
         val cfg = """{"phoneme_id_map":{"\ud834\udd1e":[5]}}"""
         assertEquals("\ud834\udd1e 5\n", tokensAus(cfg))
     }
+
+    @Test
+    fun sprechtempo_ist_etwas_langsamer_als_die_stimme_vorgibt() {
+        // Nach Gehoer gewaehlt (15.12.2026, Hoerprobe Tempo, Variante 3).
+        assertEquals(1.07f, sprechLaenge(Skalen(0.5f, 1.0f, 0.333f)), 0.0001f)
+        assertEquals(1.284f, sprechLaenge(Skalen(0.5f, 1.2f, 0.333f)), 0.0001f)
+    }
+
+    @Test
+    fun nach_jedem_satz_folgt_eine_viertelsekunde_stille() {
+        val mit = mitSatzpause(shortArrayOf(5, -7, 9), abtastrate = 22050)
+        assertEquals(3 + 5512, mit.size)
+        assertEquals(listOf<Short>(5, -7, 9), mit.take(3))
+        assertEquals(true, mit.drop(3).all { it == 0.toShort() })
+    }
 }

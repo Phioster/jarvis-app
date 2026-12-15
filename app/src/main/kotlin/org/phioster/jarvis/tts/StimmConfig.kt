@@ -86,3 +86,16 @@ fun tokensAus(configJson: String): String {
         .sortedBy { it.first }
         .joinToString("") { (id, symbol) -> "$symbol $id\n" }
 }
+
+/*
+ * Sprechweise, nach Gehoer gewaehlt (15.12.2026): sieben Prozent mehr Laenge
+ * als die Stimme vorgibt und eine Viertelsekunde Stille nach jedem Satz.
+ * Ohne die Stille haengen die Saetze direkt aneinander und wirken gehetzt.
+ */
+private const val TEMPO = 1.07f
+private const val SATZPAUSE_MS = 250
+
+fun sprechLaenge(skalen: Skalen): Float = skalen.lengthScale * TEMPO
+
+fun mitSatzpause(pcm: ShortArray, abtastrate: Int): ShortArray =
+    pcm.copyOf(pcm.size + abtastrate * SATZPAUSE_MS / 1000)

@@ -129,7 +129,7 @@ class PiperVoice(private val modelDir: File) : Voice {
                     dataDir = File(modelDir, "espeak-ng-data").absolutePath,
                     noiseScale = skalen.noiseScale,
                     noiseScaleW = skalen.noiseW,
-                    lengthScale = skalen.lengthScale,
+                    lengthScale = sprechLaenge(skalen),
                 ),
                 // 4 statt 2: erster Satz 1,26 s statt 1,62 s (gemessen 22.10.).
                 numThreads = 4,
@@ -292,9 +292,12 @@ class PiperVoice(private val modelDir: File) : Voice {
                     "synth: ${req.text.length} Zeichen, ${genMs}ms fuer ${audioMs}ms Audio, RTF=${"%.2f".format(rtf)}",
                 )
 
-                val pcmArray = ShortArray(samples.size) { i ->
-                    (samples[i].coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
-                }
+                val pcmArray = mitSatzpause(
+                    ShortArray(samples.size) { i ->
+                        (samples[i].coerceIn(-1f, 1f) * Short.MAX_VALUE).toInt().toShort()
+                    },
+                    sampleRate,
+                )
                 if (BuildConfig.DEBUG) mitschnitt(fuerStimme, pcmArray)
                 // send() statt trySend(): der Kanal hat absichtlich nur wenig
                 // Kapazitaet, damit die Synthese der Wiedergabe nicht beliebig
